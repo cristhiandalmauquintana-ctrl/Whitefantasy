@@ -1,7 +1,7 @@
 -- Deep Blue Hub · loader con key system (usa assets.lua)
 local BASE    = "https://church-itself-gardening-publicly.trycloudflare.com"
 local DISCORD = "https://discord.gg/Pjer4kAtUB"
-local REPO    = "https://raw.githubusercontent.com/TU-USUARIO/TU-REPO/main/"
+local REPO    = "https://raw.githubusercontent.com/cristhiandalmauquintana-ctrl/Whitefantasy/main/"
 local MAIN_URL = REPO .. "main.lua"
 local FILE    = "deepblue_key.txt"
 
