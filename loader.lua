@@ -2,7 +2,7 @@
 local BASE    = "https://church-itself-gardening-publicly.trycloudflare.com"
 local DISCORD = "https://discord.gg/Pjer4kAtUB"
 local REPO    = "https://raw.githubusercontent.com/cristhiandalmauquintana-ctrl/Whitefantasy/main/"
-local MAIN_URL = REPO .. "main.lua"
+local MAIN_URL = REPO .. "TrueMain.lua"
 local FILE    = "deepblue_key.txt"
 
 local Players = game:GetService("Players")
