@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deep Blue Hub</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* Design: electric-blue crystal on black, cut corners, one card grid */
+:root{--bg:#04060c;--panel:#09101f;--line:#17356b;--ink:#e2f2ff;--dim:#7fa9d9;--accent:#3fc3ff;--accent2:#1d66ff;--good:#3fe0c4;--bad:#ff6b86;
+--display:"Chakra Petch",system-ui,sans-serif;--body:"Hanken Grotesk",system-ui,sans-serif;--mono:"JetBrains Mono",ui-monospace,monospace;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:400 16px/1.55 var(--body);-webkit-font-smoothing:antialiased}
+a{color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{position:relative;overflow:hidden;border-bottom:1px solid var(--line);background:radial-gradient(900px 300px at 80% -10%,#0d2a66 0%,transparent 70%),radial-gradient(600px 260px at 0% 0%,#0a1d46 0%,transparent 70%)}
+.wrap{max-width:1120px;margin:0 auto;padding:0 20px}
+.top .wrap{display:flex;gap:24px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding-top:36px;padding-bottom:32px}
+.brand{display:flex;align-items:center;gap:16px;min-width:0}
+.brand svg{flex:none}
+h1{margin:0;font:700 clamp(28px,5vw,44px)/1.05 var(--display);letter-spacing:.04em;text-wrap:balance}
+h1 span{color:var(--accent)}
+.sub{margin:6px 0 0;color:var(--dim);max-width:46ch}
+.keybtn{display:inline-flex;align-items:center;gap:10px;padding:13px 22px;font:700 15px var(--display);letter-spacing:.06em;text-transform:uppercase;text-decoration:none;color:var(--bg);background:linear-gradient(135deg,var(--accent),var(--accent2));clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,12px 100%,0 calc(100% - 12px));transition:filter .15s,transform .15s}
+.keybtn:hover{filter:brightness(1.15);transform:translateY(-1px)}
+</style>
+<header class="top">
+  <div class="wrap">
+    <div class="brand">
+      <svg width="56" height="56" viewBox="0 0 56 56" aria-hidden="true"><path d="M28 2 34 22 54 28 34 34 28 54 22 34 2 28 22 22Z" fill="none" stroke="#3fc3ff" stroke-width="2"/><path d="M28 12 31 25 44 28 31 31 28 44 25 31 12 28 25 25Z" fill="#3fc3ff" opacity=".9"/></svg>
+      <div>
+        <h1>DEEP <span>BLUE</span> HUB</h1>
+        <p class="sub">Roblox scripts. Pick one, copy the loadstring and paste it in your executor.</p>
+      </div>
+    </div>
+    <a class="keybtn" id="keylink" href="https://discord.gg/TU-INVITE" target="_blank" rel="noopener">Get free key</a>
+  </div>
+</header>
+
+<style>
+.steps{border-bottom:1px solid var(--line);background:var(--panel)}
+.steps ol{list-style:none;margin:0 auto;padding:16px 20px;max-width:1120px;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px 24px;counter-reset:s}
+.steps li{display:flex;gap:12px;align-items:center;color:var(--dim);font-size:15px}
+.steps li::before{counter-increment:s;content:counter(s);flex:none;width:28px;height:28px;display:grid;place-items:center;font:700 14px var(--display);color:var(--accent);border:1px solid var(--line);clip-path:polygon(0 0,calc(100% - 7px) 0,100% 7px,100% 100%,7px 100%,0 calc(100% - 7px))}
+.steps b{color:var(--ink);font-weight:500}
+</style>
+<nav class="steps" aria-label="How to use it">
+  <ol>
+    <li><span><b>Get your key</b> in the #get-key channel on Discord.</span></li>
+    <li><span><b>Copy</b> the loadstring of the script you want.</span></li>
+    <li><span><b>Paste</b> it in your executor and enter your key.</span></li>
+  </ol>
+</nav>
+
+<style>
+.tools{display:flex;gap:12px;flex-wrap:wrap;align-items:center;padding:24px 0 8px}
+.search{flex:1 1 220px;min-width:0;display:flex;align-items:center;gap:10px;background:var(--panel);border:1px solid var(--line);padding:0 14px}
+.search:focus-within{border-color:var(--accent)}
+.search svg{flex:none;color:var(--dim)}
+.search input{flex:1;min-width:0;background:none;border:0;color:var(--ink);font:400 15px var(--body);padding:12px 0;outline:0}
+.search input::placeholder{color:#5d84b4}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{font:500 13px var(--body);padding:8px 14px;color:var(--dim);background:transparent;border:1px solid var(--line);cursor:pointer;transition:color .15s,border-color .15s,background .15s}
+.chip:hover{color:var(--ink);border-color:var(--accent)}
+.chip[aria-pressed="true"]{color:var(--bg);background:var(--accent);border-color:var(--accent);font-weight:700}
+.count{color:var(--dim);font-size:14px;padding:4px 0 16px}
+</style>
+<main class="wrap">
+  <div class="tools">
+    <label class="search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="q" type="search" placeholder="Search scripts..." aria-label="Search scripts" autocomplete="off"></label>
+    <div class="chips" id="chips"></div>
+  </div>
+  <div class="count" id="count"></div>
+
+<style>
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:20px;padding-bottom:56px}
+.card{--cut:18px;padding:1px;background:linear-gradient(135deg,var(--accent),var(--line) 38%,var(--accent2));clip-path:polygon(0 0,calc(100% - var(--cut)) 0,100% var(--cut),100% 100%,var(--cut) 100%,0 calc(100% - var(--cut)));transition:transform .18s,filter .18s}
+.card:hover{transform:translateY(-3px);filter:drop-shadow(0 8px 22px rgba(63,195,255,.25))}
+.card-in{height:100%;display:flex;flex-direction:column;background:var(--panel);clip-path:polygon(0 0,calc(100% - var(--cut)) 0,100% var(--cut),100% 100%,var(--cut) 100%,0 calc(100% - var(--cut)))}
+.shot{aspect-ratio:16/9;background:#060b18;overflow:hidden;border-bottom:1px solid var(--line)}
+.shot img,.shot svg{display:block;width:100%;height:100%;object-fit:cover}
+.body{display:flex;flex-direction:column;gap:12px;padding:16px 18px 18px;flex:1}
+.card h2{margin:0;font:700 20px/1.2 var(--display);letter-spacing:.02em}
+.card p{margin:0;color:var(--dim);font-size:15px}
+.tags{display:flex;gap:6px;flex-wrap:wrap}
+.tag{font:500 12px var(--body);padding:3px 9px;color:var(--accent);border:1px solid var(--line)}
+.tag.ex{color:#ffd470;border-color:#6a5420}
+.code{margin:0;padding:10px 12px;background:#050912;border:1px solid var(--line);color:#9fd3ff;font:400 12.5px/1.5 var(--mono);white-space:nowrap;overflow-x:auto;cursor:text}
+.spacer{flex:1}
+.copy{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;padding:13px 16px;border:0;cursor:pointer;color:var(--bg);font:700 15px var(--display);letter-spacing:.06em;text-transform:uppercase;background:linear-gradient(135deg,var(--accent),var(--accent2));clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,10px 100%,0 calc(100% - 10px));transition:filter .15s,background .2s}
+.copy:hover{filter:brightness(1.15)}
+.copy.done{background:var(--good)}
+.copy.fail{background:#ffd470}
+.empty{grid-column:1/-1;padding:48px 0;text-align:center;color:var(--dim)}
+</style>
+  <div class="grid" id="grid"></div>
+</main>
+
+<style>
+footer{border-top:1px solid var(--line);padding:22px 20px;text-align:center;color:#5d84b4;font-size:13px}
+</style>
+<footer>Deep Blue Hub · Use the scripts at your own risk.</footer>
+
+<script>
+/* EDIT HERE: one block per script. img = relative path of the preview image (previews/ folder).
+   If the image is missing, the page draws an automatic cover. "example:true" shows the Example tag. */
+var DISCORD = "https://discord.gg/TU-INVITE";
+var SCRIPTS = [
+  {name:"Deep Blue Hub", desc:"The main hub with a free 12-hour key, a blue key window and all features.",
+   tags:["Hub","Key"], img:"previews/hub.png",
+   code:'loadstring(game:HttpGet("https://raw.githubusercontent.com/cristhiandalmauquintana-ctrl/Whitefantasy/refs/heads/main/loader.lua"))()'},
+  {name:"Second script", desc:"Example: change the name, description, image and loadstring.",
+   tags:["Utility"], img:"previews/second.png", example:true,
+   code:'loadstring(game:HttpGet("https://raw.githubusercontent.com/TU-USUARIO/TU-REPO/main/second.lua"))()'},
+  {name:"Third script", desc:"Example: add as many blocks as you like; the list and filters build themselves.",
+   tags:["Utility","Key"], img:"previews/third.png", example:true,
+   code:'loadstring(game:HttpGet("https://raw.githubusercontent.com/TU-USUARIO/TU-REPO/main/third.lua"))()'}
+];
+</script>
+<script>
+(function(){
+  document.getElementById("keylink").href = DISCORD;
+  var grid = document.getElementById("grid"), chipsEl = document.getElementById("chips"),
+      countEl = document.getElementById("count"), qEl = document.getElementById("q");
+  var active = "All";
+
+  function hash(s){var h=2166136261;for(var i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
+  function rnd(seed){var s=seed;return function(){s=Math.imul(s^s>>>15,2246822507)>>>0;s=(s^s>>>13)>>>0;return s/4294967296}}
+  function art(name){
+    var r=rnd(hash(name)), W=640, H=360, out='';
+    out+='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="xMidYMid slice">';
+    out+='<defs><linearGradient id="g'+hash(name)+'" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#071634"/><stop offset="1" stop-color="#030610"/></linearGradient></defs>';
+    out+='<rect width="'+W+'" height="'+H+'" fill="url(#g'+hash(name)+')"/>';
+    for(var i=0;i<9;i++){
+      var cx=r()*W, cy=r()*H, n=3+Math.floor(r()*2), pts=[];
+      for(var k=0;k<n;k++){pts.push((cx+(r()-.5)*260).toFixed(0)+','+(cy+(r()-.5)*220).toFixed(0))}
+      var a=(.10+r()*.28).toFixed(2), l=Math.floor(45+r()*30);
+      out+='<polygon points="'+pts.join(' ')+'" fill="hsl(207 100% '+l+'%)" fill-opacity="'+a+'" stroke="#3fc3ff" stroke-opacity=".35"/>';
+    }
+    var sx=W*(.62+r()*.2), sy=H*(.3+r()*.25), s=46+r()*26;
+    out+='<path d="M'+sx+' '+(sy-s)+' '+(sx+s*.22)+' '+(sy-s*.22)+' '+(sx+s)+' '+sy+' '+(sx+s*.22)+' '+(sy+s*.22)+' '+sx+' '+(sy+s)+' '+(sx-s*.22)+' '+(sy+s*.22)+' '+(sx-s)+' '+sy+' '+(sx-s*.22)+' '+(sy-s*.22)+'Z" fill="#3fc3ff"/>';
+    out+='<text x="28" y="'+(H-30)+'" fill="#e2f2ff" font-family="Chakra Petch,sans-serif" font-weight="700" font-size="34" letter-spacing="1">'+name.replace(/&/g,"&amp;").replace(/</g,"&lt;")+'</text></svg>';
+    return out;
+  }
+
+  function flash(btn, cls, text){
+    var label=btn.querySelector("span"), old=label.getAttribute("data-t");
+    btn.classList.add(cls); label.textContent=text;
+    setTimeout(function(){btn.classList.remove(cls); label.textContent=old},1800);
+  }
+  function copy(text, btn, pre){
+    function ok(){flash(btn,"done","Copied!")}
+    function manual(){
+      try{var r=document.createRange();r.selectNodeContents(pre);var s=getSelection();s.removeAllRanges();s.addRange(r)}catch(e){}
+      flash(btn,"fail","Select and copy");
+    }
+    function legacy(){
+      try{
+        var ta=document.createElement("textarea");ta.value=text;ta.setAttribute("readonly","");
+        ta.style.cssText="position:fixed;opacity:0;top:0;left:0";document.body.appendChild(ta);ta.select();
+        var good=document.execCommand("copy");ta.remove();good?ok():manual();
+      }catch(e){manual()}
+    }
+    try{
+      if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(text).then(ok,legacy)}else{legacy()}
+    }catch(e){legacy()}
+  }
+
+  function card(s){
+    var el=document.createElement("article"); el.className="card";
+    var inner=document.createElement("div"); inner.className="card-in"; el.appendChild(inner);
+    var shot=document.createElement("div"); shot.className="shot"; inner.appendChild(shot);
+    var img=document.createElement("img"); img.alt="Preview of "+s.name; img.loading="lazy"; img.src=s.img||"";
+    img.onerror=function(){shot.innerHTML=art(s.name)};
+    if(!s.img){shot.innerHTML=art(s.name)}else{shot.appendChild(img)}
+    var b=document.createElement("div"); b.className="body"; inner.appendChild(b);
+    var h=document.createElement("h2"); h.textContent=s.name; b.appendChild(h);
+    var p=document.createElement("p"); p.textContent=s.desc; b.appendChild(p);
+    var tg=document.createElement("div"); tg.className="tags"; b.appendChild(tg);
+    s.tags.forEach(function(t){var x=document.createElement("span");x.className="tag";x.textContent=t;tg.appendChild(x)});
+    if(s.example){var e=document.createElement("span");e.className="tag ex";e.textContent="Example";tg.appendChild(e)}
+    var pre=document.createElement("pre"); pre.className="code"; pre.textContent=s.code; pre.tabIndex=0; b.appendChild(pre);
+    var sp=document.createElement("div"); sp.className="spacer"; b.appendChild(sp);
+    var btn=document.createElement("button"); btn.className="copy"; btn.type="button";
+    btn.innerHTML='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="1"/><path d="M5 15V5a1 1 0 0 1 1-1h10"/></svg><span data-t="Copy loadstring">Copy loadstring</span>';
+    btn.addEventListener("click",function(){copy(s.code,btn,pre)});
+    b.appendChild(btn);
+    return el;
+  }
+
+  function tagsList(){
+    var seen={},list=["All"];
+    SCRIPTS.forEach(function(s){s.tags.forEach(function(t){if(!seen[t]){seen[t]=1;list.push(t)}})});
+    return list;
+  }
+  function drawChips(){
+    chipsEl.innerHTML="";
+    tagsList().forEach(function(t){
+      var c=document.createElement("button");c.type="button";c.className="chip";c.textContent=t;
+      c.setAttribute("aria-pressed",String(t===active));
+      c.addEventListener("click",function(){active=t;drawChips();render()});
+      chipsEl.appendChild(c);
+    });
+  }
+  function render(){
+    var q=qEl.value.trim().toLowerCase(), n=0;
+    grid.innerHTML="";
+    SCRIPTS.forEach(function(s){
+      var hay=(s.name+" "+s.desc+" "+s.tags.join(" ")).toLowerCase();
+      if((active==="All"||s.tags.indexOf(active)>-1)&&(!q||hay.indexOf(q)>-1)){grid.appendChild(card(s));n++}
+    });
+    if(!n){var e=document.createElement("div");e.className="empty";e.textContent="No scripts match your search.";grid.appendChild(e)}
+    countEl.textContent=n+(n===1?" script":" scripts");
+  }
+  qEl.addEventListener("input",render);
+  drawChips();render();
+})();
+</script>
+</body>
+</html>
