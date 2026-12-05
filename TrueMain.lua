@@ -1,10 +1,10 @@
---// TrueMain.lua - DEEP BLUE HUB (V5.6 - Auto-Update & Scraper)
+--// TrueMain.lua - DEEP BLUE HUB (V5.8 - Default Off & Stable)
 local GITHUB_USER = "cristhiandalmauquintana-ctrl"
 local GITHUB_REPO = "Whitefantasy"
 local BRANCH = "main"
 local ROOT = "https://raw.githubusercontent.com/"..GITHUB_USER.."/"..GITHUB_REPO.."/"..BRANCH.."/"
 
-local SCRIPT_VERSION = "5.6" -- 🔥 CAMBIA ESTO CUANDO HAGAS UN UPDATE
+local SCRIPT_VERSION = "5.8" -- 🔥 CAMBIA ESTO CUANDO HAGAS UN UPDATE
 
 local Players = game:GetService("Players")
 local LocalPlayer = Players.LocalPlayer
@@ -27,13 +27,11 @@ task.spawn(function()
         if ok and type(remoteVersion) == "string" then
             remoteVersion = remoteVersion:gsub("%s+", "")
             if remoteVersion ~= "" and remoteVersion ~= SCRIPT_VERSION then
-                -- Notificar al usuario si la UI está viva
                 if env.BF_CURRENT_UI and env.BF_CURRENT_UI.Notify then
                     env.BF_CURRENT_UI:Notify({Title = "Update", Content = "Nueva versión "..remoteVersion.." encontrada. Reiniciando...", Type = "info", Duration = 5})
                     task.wait(5)
                 end
                 
-                -- Limpieza profunda
                 if env.BF_CURRENT_UI then pcall(function() env.BF_CURRENT_UI:Destroy() end) end
                 if env.__BF_COMBAT_CLEANUP then pcall(env.__BF_COMBAT_CLEANUP) end
                 if env.__BF_ESP_CLEANUP then pcall(env.__BF_ESP_CLEANUP) end
@@ -48,14 +46,13 @@ task.spawn(function()
                 if env.__BF_NOPOPUPS_CLEANUP then pcall(env.__BF_NOPOPUPS_CLEANUP) end
                 if env.__BF_SCRAPER_CLEANUP then pcall(env.__BF_SCRAPER_CLEANUP) end
                 
-                -- Recargar el script
                 task.wait(1)
                 pcall(function()
                     local newCode = game:HttpGet(ROOT .. "TrueMain.lua?v=" .. os.time())
                     local func = loadstring(newCode)
                     if func then func() end
                 end)
-                break -- Rompe el bucle porque el nuevo script tomará el control
+                break
             end
         end
     end
@@ -121,6 +118,24 @@ if Window.WaitIntro then
     Window:WaitIntro()
 end
 
+-- 🔥 ANUNCIO EN EL CHAT (BRANDING)
+task.spawn(function()
+    task.wait(3) 
+    local TextChatService = game:GetService("TextChatService")
+    local ReplicatedStorage = game:GetService("ReplicatedStorage")
+    local mensaje = "DeepBlueScripts On Top"
+
+    pcall(function()
+        if TextChatService.ChatVersion == Enum.ChatVersion.TextChatService then
+            local canal = TextChatService:WaitForChild("TextChannels"):WaitForChild("RBXGeneral")
+            canal:SendAsync(mensaje)
+        else
+            local eventos = ReplicatedStorage:WaitForChild("DefaultChatSystemChatEvents")
+            eventos.SayMessageRequest:FireServer(mensaje, "All")
+        end
+    end)
+end)
+
 local TabMain = Window:CreateTab(L("tab_main"))
 local TabCombat = Window:CreateTab(L("tab_combat"))
 local TabVisual = Window:CreateTab(L("tab_visual"))
@@ -154,27 +169,26 @@ local HopC = download("SmartServerHop.lua", "BF_SERVERHOP_CONFIG")
 local TouchTPC = download("TouchTp.lua", "BF_TOUCHTP_CONFIG")
 local NoRobuxC = download("NoRobux.lua", "BF_NOROBUX_CONFIG")
 local NoPopUpsC = download("NoPopUps.lua", "BF_NOPOPUPS_CONFIG")
-
 local ScraperC = download("GameScraper.lua", "BF_SCRAPER_CONFIG")
-if ScraperC then 
-    ScraperC.Enabled = true 
-    if SavedState.WebhookURL and ScraperC.WebhookURL then
-        ScraperC.WebhookURL = SavedState.WebhookURL
-    end
-end
 
+-- 🔥 FIX CRÍTICO: FORZAR DEFENSAS (OPSEC)
 if NoRobuxC then NoRobuxC.Enabled = true end
 if NoPopUpsC then NoPopUpsC.Enabled = true end
+if ScraperC then ScraperC.Enabled = true end
 
+-- Función para restaurar estados guardados
 local function restoreToggle(configObj, savedKey, uiElement)
     if configObj and SavedState[savedKey] then
         configObj.Enabled = true
         if uiElement and uiElement.Set then uiElement:Set(true) end
+    else
+        -- Si no hay guardado, forzamos a false en el módulo (por si el archivo lo trae en true)
+        if configObj then configObj.Enabled = false end
     end
 end
 
 -- ==========================================
--- CONEXIÓN UI
+-- CONEXIÓN UI (Defaults en FALSE)
 -- ==========================================
 
 TabMain:AddButton(L("rejoin"), function()
@@ -188,7 +202,7 @@ TabMain:AddDropdown(L("lang_sel"), {"en", "es"}, currentLang, function(val)
 end)
 
 if CombC then
-    local t = TabCombat:AddToggle(L("auto_combat"), SavedState.AutoCombat or false, function(state) 
+    local t = TabCombat:AddToggle(L("auto_combat"), false, function(state) 
         CombC.Enabled = state 
         SavedState.AutoCombat = state
         SaveConfig()
@@ -205,7 +219,7 @@ local hitboxSlider = nil
 local devZoneUnlocked = false
 
 if HitC then
-    local t = TabCombat:AddToggle(L("hitbox"), SavedState.Hitbox or false, function(state) 
+    local t = TabCombat:AddToggle(L("hitbox"), false, function(state) 
         HitC.Enabled = state 
         SavedState.Hitbox = state
         SaveConfig()
@@ -227,7 +241,7 @@ end
 
 if AttackAllC then
     TabCombat:AddSection(L("attack_all"))
-    local t = TabCombat:AddToggle(L("attack_all"), SavedState.AttackAll or false, function(state) 
+    local t = TabCombat:AddToggle(L("attack_all"), false, function(state) 
         AttackAllC.Enabled = state 
         SavedState.AttackAll = state
         SaveConfig()
@@ -243,7 +257,7 @@ end
 
 if TouchTPC then
     TabCombat:AddSection("UTILIDADES MÓVILES")
-    local t = TabCombat:AddToggle(L("touch_tp"), SavedState.TouchTP or false, function(state)
+    local t = TabCombat:AddToggle(L("touch_tp"), false, function(state)
         if TouchTPC.SetEnabled then TouchTPC.SetEnabled(state) end
         SavedState.TouchTP = state
         SaveConfig()
@@ -252,19 +266,19 @@ if TouchTPC then
 end
 
 if EspC then
-    local t1 = TabVisual:AddToggle(L("esp"), SavedState.ESP or false, function(state) 
+    local t1 = TabVisual:AddToggle(L("esp"), false, function(state) 
         EspC.Enabled = state 
         SavedState.ESP = state
         SaveConfig()
     end)
     restoreToggle(EspC, "ESP", t1)
-    TabVisual:AddToggle(L("boxes"), EspC.Boxes, function(state) EspC.Boxes = state end)
-    TabVisual:AddToggle(L("tracers"), EspC.Tracers, function(state) EspC.Tracers = state end)
-    TabVisual:AddToggle(L("health"), EspC.HealthBar, function(state) EspC.HealthBar = state end)
+    TabVisual:AddToggle(L("boxes"), false, function(state) EspC.Boxes = state end)
+    TabVisual:AddToggle(L("tracers"), false, function(state) EspC.Tracers = state end)
+    TabVisual:AddToggle(L("health"), false, function(state) EspC.HealthBar = state end)
 end
 
 if MoveC then
-    local t = TabMovement:AddToggle(L("speed"), SavedState.Speed or false, function(state) 
+    local t = TabMovement:AddToggle(L("speed"), false, function(state) 
         MoveC.SpeedEnabled = state 
         SavedState.Speed = state
         SaveConfig()
@@ -276,7 +290,7 @@ if MoveC then
         SaveConfig()
     end, 1)
     
-    local tj = TabMovement:AddToggle(L("jump"), SavedState.Jump or false, function(state) 
+    local tj = TabMovement:AddToggle(L("jump"), false, function(state) 
         MoveC.JumpEnabled = state 
         SavedState.Jump = state
         SaveConfig()
@@ -291,7 +305,7 @@ end
 
 if FarmC then
     TabFarm:AddSection("AUTO FARM")
-    local t = TabFarm:AddToggle(L("farm_players"), SavedState.Farm or false, function(state) 
+    local t = TabFarm:AddToggle(L("farm_players"), false, function(state) 
         FarmC.Enabled = state 
         SavedState.Farm = state
         SaveConfig()
@@ -308,7 +322,7 @@ end
 
 if SilentCollectC then
     TabConfig:AddSection("UTILIDADES")
-    local t = TabConfig:AddToggle(L("silent_collect"), SavedState.SilentCollect ~= false, function(state) 
+    local t = TabConfig:AddToggle(L("silent_collect"), false, function(state) 
         SilentCollectC.Enabled = state 
         SavedState.SilentCollect = state
         SaveConfig()
@@ -318,7 +332,7 @@ end
 
 if HopC then
     TabConfig:AddSection("SEGURIDAD DE SESIÓN")
-    local t = TabConfig:AddToggle("AUTO SERVER HOP", SavedState.ServerHop or false, function(state) 
+    local t = TabConfig:AddToggle("AUTO SERVER HOP", false, function(state) 
         HopC.Enabled = state 
         SavedState.ServerHop = state
         SaveConfig()
@@ -331,6 +345,7 @@ if HopC then
     end, 1)
 end
 
+-- MÓDULOS DE PROTECCIÓN (Forzados a True)
 if NoRobuxC then
     TabConfig:AddSection("SEGURIDAD EXTRA")
     local t = TabConfig:AddToggle(L("no_robux"), true, function(state) 
@@ -338,8 +353,6 @@ if NoRobuxC then
         SavedState.NoRobux = state
         SaveConfig()
     end)
-    restoreToggle(NoRobuxC, "NoRobux", t)
-    TabConfig:AddInfo(L("no_robux_desc"))
 end
 
 if NoPopUpsC then
@@ -348,8 +361,6 @@ if NoPopUpsC then
         SavedState.NoPopUps = state
         SaveConfig()
     end)
-    restoreToggle(NoPopUpsC, "NoPopUps", t)
-    TabConfig:AddInfo(L("no_popups_desc"))
 end
 
 TabConfig:AddSection("DATA SCRAPING")
@@ -360,6 +371,7 @@ local webhookBox = TabConfig:AddTextbox(L("webhook_url"), SavedState.WebhookURL 
         ScraperC.WebhookURL = txt
     end
 end)
+
 if ScraperC then
     local t = TabConfig:AddToggle("DISCORD SCRAPER", true, function(state)
         ScraperC.Enabled = state
