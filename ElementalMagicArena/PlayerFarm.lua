@@ -1,4 +1,4 @@
---// Froggy Hub - ElementalMagicArena/PlayerFarm.lua (V45 - Equip Wait 3s)
+--// Froggy Hub - ElementalMagicArena/PlayerFarm.lua (V47 - Time-Based Logic)
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
@@ -17,6 +17,7 @@ local bodyPos = nil
 local currentTarget = nil
 local kills = 0
 local noclipCon = nil
+local isDead = false
 
 -- Spoof Skin
 local function spoofSkin()
@@ -100,7 +101,7 @@ local function getClosestPlayer()
     return closestPlayer
 end
 
--- 🔥 EQUIPADOR CON ESPERA DE 3 SEGUNDOS
+-- Equipar arma
 local function forceEquip()
     local char = LocalPlayer.Character
     if not char then return false end
@@ -108,8 +109,6 @@ local function forceEquip()
     if not hum then return false end
 
     local currentTool = char:FindFirstChildOfClass("Tool")
-    
-    -- Si ya tiene un arma equipada, no hace nada
     if currentTool and (currentTool:FindFirstChild("Handle") or currentTool:FindFirstChildWhichIsA("BasePart")) then 
         return true 
     end
@@ -120,15 +119,12 @@ local function forceEquip()
     for _, item in ipairs(backpack:GetChildren()) do
         if item:IsA("Tool") and (item:FindFirstChild("Handle") or item:FindFirstChildWhichIsA("BasePart")) then
             pcall(function() hum:EquipTool(item) end)
+            task.wait(0.5)
             
-            -- 🔥 LA MAGIA: Frenar el vuelo y esperar 3 segundos
-            local root = char:FindFirstChild("HumanoidRootPart")
-            if bodyPos and root then
-                -- Detener el personaje en el aire justo donde está
-                bodyPos.Position = root.Position 
+            -- Forzar si falla
+            if item.Parent ~= char then
+                pcall(function() item.Parent = char end)
             end
-            task.wait(3) -- 🔥 Espera de seguridad
-            
             return true
         end
     end
@@ -137,14 +133,37 @@ end
 
 -- Iniciar Farm
 local function startFarm()
+    if isDead then return end
+
     local char = LocalPlayer.Character
     local root = char and char:FindFirstChild("HumanoidRootPart")
     local hum = char and char:FindFirstChildOfClass("Humanoid")
     if not root or not hum then return end
 
+    -- 🔥 FASE 1: PREPARAR EN EL SUELO
+    hum.PlatformStand = false
     root.Anchored = false
-    hum.PlatformStand = true
+    
+    -- Asegurarse de que el arma esté equipada
+    local hasWeapon = forceEquip()
+    if not hasWeapon then
+        warn("[Farm] Buscando arma...")
+    end
 
+    -- 🔥 FASE 2: ESPERAR 5 SEGUNDOS
+    for i = 5, 1, -1 do
+        if not Config.Enabled or isDead then return end
+        -- Actualizar UI si existe
+        if FarmPanel then
+            FarmPanel:UpdateUI(hum.Health, hum.MaxHealth, kills, 0, 0, 60)
+        end
+        task.wait(1)
+    end
+
+    if not Config.Enabled or isDead then return end
+
+    -- 🔥 FASE 3: ACTIVAR VUELO Y PERSECUCIÓN
+    hum.PlatformStand = true
     enableNoclip()
 
     local bp = Instance.new("BodyPosition")
@@ -180,23 +199,12 @@ local function startFarm()
         })
     end
 
-    -- Bucle del Perseguidor
+    -- Bucle de Persecución
     task.spawn(function()
         while Config.Enabled and bodyPos and bodyPos.Parent do
             task.wait(0.1)
             
-            -- 1. REVISAR Y EQUIPAR (Si equipa, aquí se congela 3s)
-            local equipped = forceEquip()
-            
-            if not equipped then
-                -- Si no hay arma, se queda quieto
-                local r = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
-                if bodyPos and r then bodyPos.Position = r.Position end
-                task.wait(0.5)
-                continue
-            end
-
-            -- 2. Verificar objetivo
+            -- Verificar objetivo
             if currentTarget then
                 local tChar = currentTarget.Character
                 local tHum = tChar and tChar:FindFirstChildOfClass("Humanoid")
@@ -210,13 +218,12 @@ local function startFarm()
                 currentTarget = getClosestPlayer()
             end
 
-            -- 3. Persecución
+            -- Moverse
             if currentTarget and currentTarget.Character then
                 local targetRoot = currentTarget.Character:FindFirstChild("HumanoidRootPart")
                 if targetRoot then
                     local targetPos = targetRoot.Position + Vector3.new(0, Config.FollowDistance, 0)
                     local currentPos = bodyPos.Position
-                    -- Se mueve suavemente
                     bodyPos.Position = currentPos:Lerp(targetPos, 0.2) 
                 end
             end
@@ -240,6 +247,7 @@ local function startFarm()
     end)
 end
 
+-- Detener Farm
 local function stopFarm()
     if env.BF_ATTACKALL_CONFIG then 
         env.BF_ATTACKALL_CONFIG.Enabled = false 
@@ -265,22 +273,29 @@ local function stopFarm()
     bodyPos = nil
 end
 
+-- Al morir el personaje
 LocalPlayer.CharacterAdded:Connect(function()
+    isDead = false
     if Config.Enabled then
         if FarmPanel then FarmPanel:Destroy(); FarmPanel = nil end
-        task.wait(3) 
+        task.wait(3) -- Esperar a que el personaje aparezca por completo
         if Config.Enabled then startFarm() end
     end
+end)
+
+LocalPlayer.CharacterRemoving:Connect(function()
+    isDead = true
+    if env.BF_ATTACKALL_CONFIG then env.BF_ATTACKALL_CONFIG.Enabled = false end
 end)
 
 task.spawn(function()
     local lastState = false
     while task.wait(0.5) do
         if Config.Enabled then
-            if not FarmPanel and LocalPlayer.Character then
+            if not FarmPanel and LocalPlayer.Character and not isDead then
                 startFarm()
             end
-            if env.BF_ATTACKALL_CONFIG and not env.BF_ATTACKALL_CONFIG.Enabled then
+            if env.BF_ATTACKALL_CONFIG and not env.BF_ATTACKALL_CONFIG.Enabled and bodyPos then
                 env.BF_ATTACKALL_CONFIG.Enabled = true
             end
         elseif not Config.Enabled and lastState then
