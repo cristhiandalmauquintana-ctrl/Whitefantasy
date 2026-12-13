@@ -1,4 +1,4 @@
---// Froggy Hub - ElementalMagicArena/AttackAll.lua (V34 - Stealth Distance)
+--// Froggy Hub - ElementalMagicArena/AttackAll.lua (V35 - Self-Damage Fix)
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 local PhysicsService = game:GetService("PhysicsService")
@@ -8,7 +8,6 @@ local LocalPlayer = Players.LocalPlayer
 local env = (getgenv and getgenv()) or _G
 if env.__BF_ATTACKALL_CLEANUP then pcall(env.__BF_ATTACKALL_CLEANUP) end
 
--- 🔥 NUEVO: Hitbox reducido a 20 (Stealth)
 local Config = { Enabled = false, Size = 20 }
 env.BF_ATTACKALL_CONFIG = Config
 
@@ -40,9 +39,10 @@ local function getHandle(tool)
     return tool:FindFirstChild("Handle") or tool:FindFirstChildWhichIsA("BasePart")
 end
 
+-- 🔥 FIX CRÍTICO: Ignorar al LocalPlayer para no auto-dañarse
 local function applyCollisionGroups()
     for _, p in ipairs(Players:GetPlayers()) do
-        if p.Character then
+        if p ~= LocalPlayer and p.Character then -- AQUÍ ESTÁ LA MAGIA: p ~= LocalPlayer
             for _, part in ipairs(p.Character:GetDescendants()) do
                 if part:IsA("BasePart") then
                     pcall(function() PhysicsService:SetPartCollisionGroup(part, PLAYERS_GROUP) end)
