@@ -1,10 +1,10 @@
---// TrueMain.lua - DEEP BLUE HUB (V5.8 - Default Off & Stable)
+--// TrueMain.lua - DEEP BLUE HUB (V5.9 - Stealth Update)
 local GITHUB_USER = "cristhiandalmauquintana-ctrl"
 local GITHUB_REPO = "Whitefantasy"
 local BRANCH = "main"
 local ROOT = "https://raw.githubusercontent.com/"..GITHUB_USER.."/"..GITHUB_REPO.."/"..BRANCH.."/"
 
-local SCRIPT_VERSION = "5.8" -- 🔥 CAMBIA ESTO CUANDO HAGAS UN UPDATE
+local SCRIPT_VERSION = "5.9" -- 🔥 ACTUALIZADO
 
 local Players = game:GetService("Players")
 local LocalPlayer = Players.LocalPlayer
@@ -20,7 +20,7 @@ end
 -- AUTO-UPDATE SYSTEM (PULL)
 -- ==========================================
 task.spawn(function()
-    while task.wait(300) do -- Revisa cada 5 minutos
+    while task.wait(300) do
         local ok, remoteVersion = pcall(function()
             return game:HttpGet(ROOT .. "Version.txt?v=" .. os.time())
         end)
@@ -79,8 +79,8 @@ local function SaveConfig()
 end
 
 local Translations = {
-    ["es"] = { title = "DEEP BLUE HUB", subtitle = "CRYSTAL EDITION", tab_main = "PRINCIPAL", tab_combat = "COMBATE", tab_visual = "VISUAL", tab_movement = "MOVIMIENTO", tab_farm = "AUTO FARM", tab_config = "CONFIG", rejoin = "RECONECTAR", lang_sel = "IDIOMA", lang_desc = "Selecciona idioma.", auto_combat = "AUTO COMBAT", m1_delay = "RETRASO M1", hitbox = "HITBOX", hitbox_size = "TAMAÑO", attack_all = "ATTACK ALL", attack_all_warn = "Auto ataque.", select_element = "ELEMENTO", esp = "ESP", boxes = "CAJAS", tracers = "TRACERS", health = "VIDA", speed = "SPEED", speed_val = "VELOCIDAD", jump = "JUMP", jump_val = "SALTO", farm_players = "FARM", farm_desc = "Elige elemento.", touch_tp = "TOUCH TP", tourney_desc = "PvP.", silent_collect = "SILENT COLLECT", no_robux = "NO ROBUX", no_robux_desc = "Bloquea tiendas.", no_popups = "NO POPUPS", no_popups_desc = "Bloquea ventanas.", dev_zone = "DEV ZONE", pass = "CLAVE", unlock = "DESBLOQUEAR", destroy_ui = "DESTRUIR UI", webhook_url = "URL WEBHOOK DISCORD" },
-    ["en"] = { title = "DEEP BLUE HUB", subtitle = "CRYSTAL EDITION", tab_main = "MAIN", tab_combat = "COMBAT", tab_visual = "VISUAL", tab_movement = "MOVEMENT", tab_farm = "AUTO FARM", tab_config = "CONFIG", rejoin = "REJOIN", lang_sel = "LANGUAGE", lang_desc = "Select language.", auto_combat = "AUTO COMBAT", m1_delay = "M1 DELAY", hitbox = "HITBOX", hitbox_size = "SIZE", attack_all = "ATTACK ALL", attack_all_warn = "Auto attack.", select_element = "ELEMENT", esp = "ESP", boxes = "BOXES", tracers = "TRACERS", health = "HEALTH", speed = "SPEED", speed_val = "SPEED", jump = "JUMP", jump_val = "JUMP", farm_players = "FARM", farm_desc = "Select element.", touch_tp = "TOUCH TP", tourney_desc = "PvP.", silent_collect = "SILENT COLLECT", no_robux = "NO ROBUX", no_robux_desc = "Blocks shops.", no_popups = "NO POPUPS", no_popups_desc = "Blocks menus.", dev_zone = "DEV ZONE", pass = "PASS", unlock = "UNLOCK", destroy_ui = "DESTROY UI", webhook_url = "DISCORD WEBHOOK URL" }
+    ["es"] = { title = "DEEP BLUE HUB", subtitle = "CRYSTAL EDITION", tab_main = "PRINCIPAL", tab_combat = "COMBATE", tab_visual = "VISUAL", tab_movement = "MOVIMIENTO", tab_farm = "AUTO FARM", tab_config = "CONFIG", rejoin = "RECONECTAR", lang_sel = "IDIOMA", lang_desc = "Selecciona idioma.", auto_combat = "AUTO COMBAT", m1_delay = "RETRASO M1", hitbox = "HITBOX", hitbox_size = "TAMAÑO", attack_distance = "ATTACK DISTANCE X2", attack_all_warn = "Auto ataque sigiloso.", select_element = "ELEMENTO", esp = "ESP", boxes = "CAJAS", tracers = "TRACERS", health = "VIDA", speed = "SPEED", speed_val = "VELOCIDAD", jump = "JUMP", jump_val = "SALTO", farm_players = "FARM", farm_desc = "Elige elemento.", touch_tp = "TOUCH TP", tourney_desc = "PvP.", silent_collect = "SILENT COLLECT", no_robux = "NO ROBUX", no_robux_desc = "Bloquea tiendas.", no_popups = "NO POPUPS", no_popups_desc = "Bloquea ventanas.", dev_zone = "DEV ZONE", pass = "CLAVE", unlock = "DESBLOQUEAR", destroy_ui = "DESTRUIR UI", webhook_url = "URL WEBHOOK DISCORD" },
+    ["en"] = { title = "DEEP BLUE HUB", subtitle = "CRYSTAL EDITION", tab_main = "MAIN", tab_combat = "COMBAT", tab_visual = "VISUAL", tab_movement = "MOVEMENT", tab_farm = "AUTO FARM", tab_config = "CONFIG", rejoin = "REJOIN", lang_sel = "LANGUAGE", lang_desc = "Select language.", auto_combat = "AUTO COMBAT", m1_delay = "M1 DELAY", hitbox = "HITBOX", hitbox_size = "SIZE", attack_distance = "ATTACK DISTANCE X2", attack_all_warn = "Stealth auto attack.", select_element = "ELEMENT", esp = "ESP", boxes = "BOXES", tracers = "TRACERS", health = "HEALTH", speed = "SPEED", speed_val = "SPEED", jump = "JUMP", jump_val = "JUMP", farm_players = "FARM", farm_desc = "Select element.", touch_tp = "TOUCH TP", tourney_desc = "PvP.", silent_collect = "SILENT COLLECT", no_robux = "NO ROBUX", no_robux_desc = "Blocks shops.", no_popups = "NO POPUPS", no_popups_desc = "Blocks menus.", dev_zone = "DEV ZONE", pass = "PASS", unlock = "UNLOCK", destroy_ui = "DESTROY UI", webhook_url = "DISCORD WEBHOOK URL" }
 }
 
 local currentLang = "en"
@@ -182,13 +182,12 @@ local function restoreToggle(configObj, savedKey, uiElement)
         configObj.Enabled = true
         if uiElement and uiElement.Set then uiElement:Set(true) end
     else
-        -- Si no hay guardado, forzamos a false en el módulo (por si el archivo lo trae en true)
         if configObj then configObj.Enabled = false end
     end
 end
 
 -- ==========================================
--- CONEXIÓN UI (Defaults en FALSE)
+-- CONEXIÓN UI
 -- ==========================================
 
 TabMain:AddButton(L("rejoin"), function()
@@ -240,13 +239,21 @@ if HitC then
 end
 
 if AttackAllC then
-    TabCombat:AddSection(L("attack_all"))
-    local t = TabCombat:AddToggle(L("attack_all"), false, function(state) 
+    TabCombat:AddSection(L("attack_distance"))
+    local t = TabCombat:AddToggle(L("attack_distance"), false, function(state) 
         AttackAllC.Enabled = state 
         SavedState.AttackAll = state
         SaveConfig()
     end)
     restoreToggle(AttackAllC, "AttackAll", t)
+    
+    -- 🔥 Slider limitado para evitar kicks por distancia
+    TabCombat:AddSlider(L("hitbox_size"), 10, 50, AttackAllC.Size or 20, function(val) 
+        AttackAllC.Size = val
+        SavedState.AttackAllSize = val
+        SaveConfig()
+    end, 1)
+    
     TabCombat:AddDropdown(L("select_element"), SharedElements, AttackAllC.SelectedElement or "energy", function(val) 
         AttackAllC.SelectedElement = val 
         SavedState.AttackAllElement = val
@@ -345,7 +352,6 @@ if HopC then
     end, 1)
 end
 
--- MÓDULOS DE PROTECCIÓN (Forzados a True)
 if NoRobuxC then
     TabConfig:AddSection("SEGURIDAD EXTRA")
     local t = TabConfig:AddToggle(L("no_robux"), true, function(state) 
