@@ -1,4 +1,4 @@
---// Froggy Hub - ElementalMagicArena/PlayerFarm.lua (V59 - Deep Tool Search)
+--// Froggy Hub - ElementalMagicArena/PlayerFarm.lua (V60 - Tool Fix)
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
@@ -96,14 +96,25 @@ local function disableNoclip()
     end
 end
 
--- 🔥 BÚSQUEDA PROFUNDA DE ARMA (Busca en todas las carpetas)
+-- 🔥 FIX: Búsqueda simple de Tool (sin requerir Handle)
 local function playerHasTool(p)
-    -- Busca en absolutamente todo el modelo del jugador (incluye Character y Backpack)
-    for _, obj in ipairs(p:GetDescendants()) do
-        if obj:IsA("Tool") and (obj:FindFirstChild("Handle") or obj:FindFirstChildWhichIsA("BasePart")) then
-            return true
+    local char = p.Character
+    local backpack = p:FindFirstChild("Backpack")
+    
+    -- Revisar en la mano
+    if char and char:FindFirstChildOfClass("Tool") then 
+        return true 
+    end
+    
+    -- Revisar en la mochila
+    if backpack then
+        for _, item in ipairs(backpack:GetChildren()) do
+            if item:IsA("Tool") then 
+                return true 
+            end
         end
     end
+    
     return false
 end
 
@@ -282,7 +293,6 @@ local function startFarm()
 
             if not currentTarget then currentTarget = getClosestPlayer() end
 
-            -- 🔥 LÓGICA DE MOVIMIENTO
             if currentTarget and currentTarget.Character then
                 local targetRoot = currentTarget.Character:FindFirstChild("HumanoidRootPart")
                 if targetRoot then
