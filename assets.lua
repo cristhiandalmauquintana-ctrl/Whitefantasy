@@ -112,11 +112,11 @@ end
 local THEMES = {
 	ocean = { Surf = rgb(6, 20, 52), Plum = rgb(224, 241, 255), PlumSoft = rgb(126, 170, 218), Pink = rgb(64, 196, 255), PinkDark = rgb(8, 78, 168), PinkLight = rgb(24, 66, 134), Lav = rgb(72, 124, 244), LavLight = rgb(10, 34, 80), Sky = rgb(112, 216, 255), Mint = rgb(66, 224, 204), Lemon = rgb(255, 214, 112), Red = rgb(255, 98, 122) },
 	pastel = { Plum = rgb(88, 56, 108), PlumSoft = rgb(150, 118, 170), Pink = rgb(255, 128, 176), PinkDark = rgb(214, 84, 138), PinkLight = rgb(255, 200, 224), Lav = rgb(190, 160, 255), LavLight = rgb(238, 228, 255), Sky = rgb(126, 200, 255), Mint = rgb(120, 226, 184), Lemon = rgb(255, 222, 110), Red = rgb(255, 96, 110) },
-	xmas = { Plum = rgb(64, 44, 54), PlumSoft = rgb(132, 108, 120), Pink = rgb(226, 66, 84), PinkDark = rgb(170, 38, 58), PinkLight = rgb(255, 204, 208), Lav = rgb(96, 188, 132), LavLight = rgb(226, 242, 232), Sky = rgb(146, 212, 240), Mint = rgb(86, 190, 124), Lemon = rgb(255, 214, 110), Red = rgb(236, 60, 72) },
+	xmas = { Plum = rgb(34, 52, 46), PlumSoft = rgb(96, 124, 114), Pink = rgb(198, 34, 56), PinkDark = rgb(128, 18, 40), PinkLight = rgb(242, 176, 186), Lav = rgb(26, 124, 86), LavLight = rgb(204, 232, 218), Sky = rgb(150, 206, 236), Mint = rgb(44, 152, 100), Lemon = rgb(246, 196, 82), Red = rgb(214, 40, 58) },
 	fall = { Plum = rgb(86, 52, 36), PlumSoft = rgb(152, 118, 98), Pink = rgb(238, 128, 48), PinkDark = rgb(186, 86, 28), PinkLight = rgb(255, 214, 172), Lav = rgb(196, 142, 92), LavLight = rgb(248, 234, 214), Sky = rgb(166, 194, 164), Mint = rgb(148, 188, 88), Lemon = rgb(250, 204, 84), Red = rgb(214, 84, 60) },
 }
 local NOTIFY_KINDS = {}
-local currentTheme = "ocean"
+local currentTheme = "xmas"
 
 local function resolveTheme(name)
 	name = type(name) == "string" and string.lower(name) or "auto"
@@ -126,9 +126,9 @@ local function resolveTheme(name)
 		name = "fall"
 	end
 	if name == "auto" then
-		name = "ocean"
+		name = "xmas"
 	end
-	return THEMES[name] and name or "ocean"
+	return THEMES[name] and name or "xmas"
 end
 
 function Assets.SetTheme(name)
