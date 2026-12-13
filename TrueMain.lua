@@ -1,10 +1,10 @@
---// TrueMain.lua - DEEP BLUE HUB (V5.9 - Stealth Update)
+--// TrueMain.lua - DEEP BLUE HUB (V5.9.1 - Defaults Fix)
 local GITHUB_USER = "cristhiandalmauquintana-ctrl"
 local GITHUB_REPO = "Whitefantasy"
 local BRANCH = "main"
 local ROOT = "https://raw.githubusercontent.com/"..GITHUB_USER.."/"..GITHUB_REPO.."/"..BRANCH.."/"
 
-local SCRIPT_VERSION = "5.9" -- 🔥 ACTUALIZADO
+local SCRIPT_VERSION = "5.9.1" -- 🔥 ACTUALIZADO
 
 local Players = game:GetService("Players")
 local LocalPlayer = Players.LocalPlayer
@@ -177,17 +177,17 @@ if NoPopUpsC then NoPopUpsC.Enabled = true end
 if ScraperC then ScraperC.Enabled = true end
 
 -- Función para restaurar estados guardados
-local function restoreToggle(configObj, savedKey, uiElement)
-    if configObj and SavedState[savedKey] then
-        configObj.Enabled = true
-        if uiElement and uiElement.Set then uiElement:Set(true) end
+local function restoreToggle(configObj, savedKey, uiElement, defaultState)
+    if configObj and SavedState[savedKey] ~= nil then
+        configObj.Enabled = SavedState[savedKey]
+        if uiElement and uiElement.Set then uiElement:Set(SavedState[savedKey]) end
     else
-        if configObj then configObj.Enabled = false end
+        if configObj then configObj.Enabled = defaultState end
     end
 end
 
 -- ==========================================
--- CONEXIÓN UI
+-- CONEXIÓN UI (Defaults Optimizados)
 -- ==========================================
 
 TabMain:AddButton(L("rejoin"), function()
@@ -206,7 +206,7 @@ if CombC then
         SavedState.AutoCombat = state
         SaveConfig()
     end)
-    restoreToggle(CombC, "AutoCombat", t)
+    restoreToggle(CombC, "AutoCombat", t, false)
     TabCombat:AddSlider(L("m1_delay"), 0.1, 1.0, CombC.M1Delay or 0.3, function(val) 
         CombC.M1Delay = val 
         SavedState.M1Delay = val
@@ -223,7 +223,7 @@ if HitC then
         SavedState.Hitbox = state
         SaveConfig()
     end)
-    restoreToggle(HitC, "Hitbox", t)
+    restoreToggle(HitC, "Hitbox", t, false)
     hitboxSlider = TabCombat:AddSlider(L("hitbox_size"), 35, 500, HitC.Size or 35, function(val) 
         HitC.Size = val 
         SavedState.HitboxSize = val
@@ -245,9 +245,8 @@ if AttackAllC then
         SavedState.AttackAll = state
         SaveConfig()
     end)
-    restoreToggle(AttackAllC, "AttackAll", t)
+    restoreToggle(AttackAllC, "AttackAll", t, false)
     
-    -- 🔥 Slider limitado para evitar kicks por distancia
     TabCombat:AddSlider(L("hitbox_size"), 10, 50, AttackAllC.Size or 20, function(val) 
         AttackAllC.Size = val
         SavedState.AttackAllSize = val
@@ -269,7 +268,7 @@ if TouchTPC then
         SavedState.TouchTP = state
         SaveConfig()
     end)
-    restoreToggle(TouchTPC, "TouchTP", t)
+    restoreToggle(TouchTPC, "TouchTP", t, false)
 end
 
 if EspC then
@@ -278,7 +277,7 @@ if EspC then
         SavedState.ESP = state
         SaveConfig()
     end)
-    restoreToggle(EspC, "ESP", t1)
+    restoreToggle(EspC, "ESP", t1, false)
     TabVisual:AddToggle(L("boxes"), false, function(state) EspC.Boxes = state end)
     TabVisual:AddToggle(L("tracers"), false, function(state) EspC.Tracers = state end)
     TabVisual:AddToggle(L("health"), false, function(state) EspC.HealthBar = state end)
@@ -290,7 +289,7 @@ if MoveC then
         SavedState.Speed = state
         SaveConfig()
     end)
-    restoreToggle(MoveC, "Speed", t)
+    restoreToggle(MoveC, "Speed", t, false)
     TabMovement:AddSlider(L("speed_val"), 16, 200, MoveC.Speed or 60, function(val) 
         MoveC.Speed = val 
         SavedState.SpeedVal = val
@@ -302,7 +301,7 @@ if MoveC then
         SavedState.Jump = state
         SaveConfig()
     end)
-    restoreToggle(MoveC, "Jump", tj)
+    restoreToggle(MoveC, "Jump", tj, false)
     TabMovement:AddSlider(L("jump_val"), 50, 300, MoveC.JumpPower or 100, function(val) 
         MoveC.JumpPower = val 
         SavedState.JumpVal = val
@@ -317,7 +316,7 @@ if FarmC then
         SavedState.Farm = state
         SaveConfig()
     end)
-    restoreToggle(FarmC, "Farm", t)
+    restoreToggle(FarmC, "Farm", t, false)
     
     TabFarm:AddDropdown(L("select_element"), SharedElements, FarmC.SelectedElement or "energy", function(val)
         FarmC.SelectedElement = val
@@ -329,12 +328,13 @@ end
 
 if SilentCollectC then
     TabConfig:AddSection("UTILIDADES")
-    local t = TabConfig:AddToggle(L("silent_collect"), false, function(state) 
+    -- 🔥 CORRECCIÓN: Silent Collect por defecto en TRUE
+    local t = TabConfig:AddToggle(L("silent_collect"), true, function(state) 
         SilentCollectC.Enabled = state 
         SavedState.SilentCollect = state
         SaveConfig()
     end)
-    restoreToggle(SilentCollectC, "SilentCollect", t)
+    restoreToggle(SilentCollectC, "SilentCollect", t, true)
 end
 
 if HopC then
@@ -344,7 +344,7 @@ if HopC then
         SavedState.ServerHop = state
         SaveConfig()
     end)
-    restoreToggle(HopC, "ServerHop", t)
+    restoreToggle(HopC, "ServerHop", t, false)
     TabConfig:AddSlider("TIEMPO (MIN)", 5, 60, (HopC.HopTime and HopC.HopTime / 60) or 20, function(val) 
         HopC.HopTime = val * 60 
         SavedState.HopTime = val
