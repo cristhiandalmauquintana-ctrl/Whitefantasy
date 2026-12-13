@@ -1,4 +1,4 @@
---// Froggy Hub - ElementalMagicArena/PlayerFarm.lua (V55 - Backpack Filter)
+--// Froggy Hub - ElementalMagicArena/PlayerFarm.lua (V56 - Anti-Loop & Weapon Fix)
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
@@ -17,8 +17,8 @@ local bodyPos = nil
 local currentTarget = nil
 local kills = 0
 local noclipCon = nil
+local isStarting = false -- 🔥 CANDADO PARA EVITAR EL BUCLE
 
--- Coordenadas de las placas
 local ElementData = {
     ["energy"] = {Y=-14.51,X=816.06,Z=37.42}, ["luz"] = {Y=-14.51,X=815.31,Z=16.66},
     ["fuego"] = {Y=-14.15,X=816.63,Z=-120.46}, ["agua"] = {Y=-14.13,X=815.78,Z=-101.62},
@@ -38,31 +38,6 @@ local ElementData = {
     ["creacion"] = {Y=-14.51,X=815.37,Z=438.49}, ["espacio"] = {Y=-14.51,X=816.91,Z=57.76},
     ["realidad"] = {Y=-14.51,X=813.58,Z=418.34}, ["dios de elementos"] = {Y=-14.51,X=752.07,Z=530.86},
 }
-
--- 🔥 NUEVA FUNCIÓN: Revisa si el jugador tiene un arma en la mano O en la mochila
-local function playerHasTool(p)
-    local char = p.Character
-    local backpack = p:FindFirstChild("Backpack")
-    
-    -- Revisar en la mano
-    if char then
-        local toolInHand = char:FindFirstChildOfClass("Tool")
-        if toolInHand and (toolInHand:FindFirstChild("Handle") or toolInHand:FindFirstChildWhichIsA("BasePart")) then
-            return true
-        end
-    end
-    
-    -- Revisar en la mochila (por si se la acaba de desequipar)
-    if backpack then
-        for _, item in ipairs(backpack:GetChildren()) do
-            if item:IsA("Tool") and (item:FindFirstChild("Handle") or item:FindFirstChildWhichIsA("BasePart")) then
-                return true
-            end
-        end
-    end
-    
-    return false
-end
 
 local function spoofSkin()
     local char = LocalPlayer.Character
@@ -119,7 +94,23 @@ local function disableNoclip()
     end
 end
 
--- 🔥 BÚSQUEDA CON FILTRO DE ARMA (Mano o Mochila)
+local function playerHasTool(p)
+    local char = p.Character
+    local backpack = p:FindFirstChild("Backpack")
+    
+    if char then
+        local toolInHand = char:FindFirstChildOfClass("Tool")
+        if toolInHand and (toolInHand:FindFirstChild("Handle") or toolInHand:FindFirstChildWhichIsA("BasePart")) then return true end
+    end
+    
+    if backpack then
+        for _, item in ipairs(backpack:GetChildren()) do
+            if item:IsA("Tool") and (item:FindFirstChild("Handle") or item:FindFirstChildWhichIsA("BasePart")) then return true end
+        end
+    end
+    return false
+end
+
 local function getClosestPlayer()
     local closestPlayer = nil
     local shortestDist = Config.MaxTargetDistance
@@ -131,15 +122,11 @@ local function getClosestPlayer()
         if p ~= LocalPlayer and p.Character then
             local hum = p.Character:FindFirstChildOfClass("Humanoid")
             local root = p.Character:FindFirstChild("HumanoidRootPart")
-            
-            if hum and hum.Health > 0 and root then
-                -- 🔥 Usamos la nueva función que revisa mano y mochila
-                if playerHasTool(p) then
-                    local dist = (root.Position - myPos).Magnitude
-                    if dist < shortestDist then
-                        shortestDist = dist
-                        closestPlayer = p
-                    end
+            if hum and hum.Health > 0 and root and playerHasTool(p) then
+                local dist = (root.Position - myPos).Magnitude
+                if dist < shortestDist then
+                    shortestDist = dist
+                    closestPlayer = p
                 end
             end
         end
@@ -151,9 +138,7 @@ local function hasWeaponEquipped()
     local char = LocalPlayer.Character
     if not char then return false end
     local currentTool = char:FindFirstChildOfClass("Tool")
-    if currentTool and (currentTool:FindFirstChild("Handle") or currentTool:FindFirstChildWhichIsA("BasePart")) then 
-        return true 
-    end
+    if currentTool and (currentTool:FindFirstChild("Handle") or currentTool:FindFirstChildWhichIsA("BasePart")) then return true end
     return false
 end
 
@@ -162,7 +147,6 @@ local function forceEquip()
     if not char then return false end
     local hum = char:FindFirstChildOfClass("Humanoid")
     if not hum then return false end
-
     if hasWeaponEquipped() then return true end
 
     local backpack = LocalPlayer:FindFirstChild("Backpack")
@@ -172,25 +156,29 @@ local function forceEquip()
         if item:IsA("Tool") and (item:FindFirstChild("Handle") or item:FindFirstChildWhichIsA("BasePart")) then
             pcall(function() hum:EquipTool(item) end)
             task.wait(0.5)
-            
             if not hasWeaponEquipped() then
                 pcall(function() item.Parent = char end)
                 task.wait(0.5)
             end
-            
-            if hasWeaponEquipped() then
-                return true
-            end
+            if hasWeaponEquipped() then return true end
         end
     end
     return false
 end
 
 local function startFarm()
+    -- 🔥 CANDADO: Si ya está iniciando, no hacer nada
+    if isStarting then return end
+    isStarting = true
+
     local char = LocalPlayer.Character
     local root = char and char:FindFirstChild("HumanoidRootPart")
     local hum = char and char:FindFirstChildOfClass("Humanoid")
-    if not root or not hum then return end
+    
+    if not root or not hum then 
+        isStarting = false
+        return 
+    end
 
     hum.PlatformStand = false
     hum.Sit = false
@@ -223,10 +211,13 @@ local function startFarm()
         end
     end
     
-    task.wait(4) 
-    
+    -- 🔥 ESPERAR ANIMACIÓN Y ENTREGA DE ARMA (6 Segundos)
+    task.wait(6) 
+
+    -- 🔥 BUCLE DE EQUIPAMIENTO SEGURO (Hasta 10 segundos esperando el arma)
     local equipped = false
-    for i = 1, 5 do
+    for i = 1, 10 do
+        if not Config.Enabled then isStarting = false return end
         if forceEquip() then
             equipped = true
             break
@@ -234,14 +225,18 @@ local function startFarm()
         task.wait(1)
     end
 
+    -- 🔥 SI NO HAY ARMA, CANCELAMOS PERO LIBERAMOS EL CANDADO
     if not equipped then
-        warn("[Farm] No se pudo equipar el arma. Cancelando vuelo.")
+        warn("[Farm] El juego no dio el arma. Esperando reinicio...")
+        isStarting = false
+        task.wait(3) -- Esperar antes de que el bucle principal lo vuelva a intentar
         return
     end
 
+    -- 🔥 ESPERAR 5 SEGUNDOS EXTRA
     task.wait(5)
 
-    if not Config.Enabled then return end
+    if not Config.Enabled then isStarting = false return end
 
     hum.PlatformStand = true
     enableNoclip()
@@ -261,9 +256,7 @@ local function startFarm()
 
     spoofSkin()
 
-    if env.BF_ATTACKALL_CONFIG then 
-        env.BF_ATTACKALL_CONFIG.Enabled = true 
-    end
+    if env.BF_ATTACKALL_CONFIG then env.BF_ATTACKALL_CONFIG.Enabled = true end
 
     local pg = LocalPlayer:FindFirstChild("PlayerGui")
     if pg then
@@ -291,32 +284,22 @@ local function startFarm()
                 hum.PlatformStand = true 
             end
 
-            -- Validar objetivo actual
             if currentTarget then
                 local tChar = currentTarget.Character
                 local tHum = tChar and tChar:FindFirstChildOfClass("Humanoid")
-                
-                -- 🔥 Si murió o ya no tiene el arma en el inventario, soltarlo
                 if not tChar or not tHum or tHum.Health <= 0 or not playerHasTool(currentTarget) then
                     currentTarget = nil
-                    if tHum and tHum.Health <= 0 then
-                        kills = kills + 1
-                    end
+                    if tHum and tHum.Health <= 0 then kills = kills + 1 end
                 end
             end
 
-            -- Buscar nuevo objetivo si no hay ninguno
-            if not currentTarget then
-                currentTarget = getClosestPlayer()
-            end
+            if not currentTarget then currentTarget = getClosestPlayer() end
 
-            -- Mover
             if currentTarget and currentTarget.Character then
                 local targetRoot = currentTarget.Character:FindFirstChild("HumanoidRootPart")
                 if targetRoot then
                     local targetPos = targetRoot.Position + Vector3.new(0, Config.FollowDistance, 0)
-                    local currentPos = bodyPos.Position
-                    bodyPos.Position = currentPos:Lerp(targetPos, 0.2) 
+                    bodyPos.Position = bodyPos.Position:Lerp(targetPos, 0.2) 
                 end
             else
                 bodyPos.Position = root.Position
@@ -333,18 +316,17 @@ local function startFarm()
                 local stats = LocalPlayer:FindFirstChild("leaderstats")
                 local d = stats and (stats:FindFirstChild("Diamonds") or stats:FindFirstChild("Gems"))
                 local s = stats and (stats:FindFirstChild("Souls") or stats:FindFirstChild("Soul"))
-                local diamonds = d and d.Value or 0
-                local souls = s and s.Value or 0
-                FarmPanel:UpdateUI(h.Health, h.MaxHealth, kills, diamonds, souls, 60)
+                FarmPanel:UpdateUI(h.Health, h.MaxHealth, kills, d and d.Value or 0, s and s.Value or 0, 60)
             end
         end
     end)
+    
+    -- 🔥 LIBERAR CANDADO AL TERMINAR
+    isStarting = false
 end
 
 local function stopFarm()
-    if env.BF_ATTACKALL_CONFIG then 
-        env.BF_ATTACKALL_CONFIG.Enabled = false 
-    end
+    if env.BF_ATTACKALL_CONFIG then env.BF_ATTACKALL_CONFIG.Enabled = false end
     disableNoclip()
 
     local char = LocalPlayer.Character
@@ -364,21 +346,25 @@ local function stopFarm()
     
     currentTarget = nil
     bodyPos = nil
+    isStarting = false
 end
 
 LocalPlayer.CharacterAdded:Connect(function()
     if Config.Enabled then
         if FarmPanel then FarmPanel:Destroy(); FarmPanel = nil end
+        isStarting = false -- 🔥 IMPORTANTE: Liberar candado al morir
         task.wait(3) 
         if Config.Enabled then startFarm() end
     end
 end)
 
+-- 🔥 BUCLE PRINCIPAL CON PROTECCIÓN ANTI-LOOP
 task.spawn(function()
     local lastState = false
     while task.wait(0.5) do
         if Config.Enabled then
-            if not FarmPanel and LocalPlayer.Character then
+            -- 🔥 Solo inicia si NO está en proceso de inicio (isStarting)
+            if not FarmPanel and LocalPlayer.Character and not isStarting then
                 startFarm()
             end
             if env.BF_ATTACKALL_CONFIG and not env.BF_ATTACKALL_CONFIG.Enabled and bodyPos then
