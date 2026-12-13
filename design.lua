@@ -19,7 +19,7 @@
       LogEvents = true,                    -- pildora inferior con cada accion
       Resizable = true,
       Intro     = true,                    -- false = sin intro del logo
-      Theme     = "crystal",               -- "crystal" (por defecto) | "ocean" | "auto" | "xmas" | "fall" | "pastel"
+      Theme     = "xmas",                  -- "xmas" (por defecto) | "auto" | "ocean" | "fall" | "pastel"
   })
 
   local Main = Window:CreateTab("MAIN")
@@ -86,7 +86,8 @@ local C = {
 }
 local WHITE = Color3.new(1, 1, 1)
 local SURF, EDGE, FOCUS = WHITE, WHITE, WHITE -- superficie / borde / foco (cambian con el tema)
-local SHARP = false -- true = estilo cristal afilado (sin esquinas redondas)
+local SHARP = false -- (legado) siempre false: el tema cristal fue eliminado
+local GLASS, ROUND = 0, 1 -- transparencia y redondeo extra del tema
 local CONFETTI = { C.Pink, C.Lav, C.Sky, C.Mint, C.Lemon, C.Peach }
 
 local FONT = Enum.Font.FredokaOne
@@ -125,7 +126,11 @@ local function corner(o, r)
 	if SHARP then
 		r = UDim.new(0, 0)
 	end
-	return new("UICorner", { CornerRadius = r or UDim.new(0, 8) }, o)
+	r = r or UDim.new(0, 8)
+	if ROUND ~= 1 and r.Scale == 0 then
+		r = UDim.new(0, math.floor(r.Offset * ROUND))
+	end
+	return new("UICorner", { CornerRadius = r }, o)
 end
 
 local function stroke(o, color, thickness, transparency)
@@ -170,6 +175,8 @@ end
 
 --------------------------------------------------------------------------
 -- TEMAS: "pastel" (clasico) | "xmas" (Navidad) | "fall" (Otono) | "auto"
+-- Edicion Navidad: "xmas" es el tema por defecto ("auto" tambien apunta a el).
+-- El tema "crystal" fue eliminado.
 -- Los colores se aplican al crear la ventana (CreateWindow({Theme = "xmas"})).
 -- Tambien: UI_Library.Theme = "fall"  o  getgenv().FroggyTheme = "xmas"
 --------------------------------------------------------------------------
@@ -182,42 +189,6 @@ local RAINBOW, BG_SEQ, CANDY, BLOB_SEQ, STOP_SEQ, TRACK_A, TRACK_B
 local CUR_THEME
 
 local THEMES = {
-	crystal = {
-		Subtitle = "CRYSTAL EDITION",
-		Decor = "crystal",
-		Sharp = true,
-		Font = "Oswald",
-		FontBody = "Jura",
-		Surf = rgb(5, 20, 52),
-		Edge = rgb(40, 132, 222),
-		Focus = rgb(14, 52, 112),
-		C = {
-			Plum = rgb(228, 245, 255),
-			PlumSoft = rgb(116, 164, 218),
-			Pink = rgb(58, 208, 255),
-			PinkDark = rgb(6, 56, 140),
-			PinkLight = rgb(30, 116, 200),
-			Lav = rgb(46, 112, 242),
-			LavLight = rgb(12, 42, 98),
-			Sky = rgb(130, 228, 255),
-			Mint = rgb(70, 232, 214),
-			MintDark = rgb(16, 128, 134),
-			Lemon = rgb(255, 214, 112),
-			Peach = rgb(92, 172, 255),
-			Red = rgb(255, 86, 112),
-			RedDark = rgb(150, 28, 52),
-			Ink = rgb(2, 10, 30),
-			Hi = rgb(152, 238, 255),
-		},
-		Confetti = { "Pink", "Sky", "Hi", "Lav", "Mint", "Peach" },
-		Rainbow = { "Pink", "Hi", "Lav", "Sky", "Hi", "Pink" },
-		BG = { rgb(6, 30, 76), rgb(8, 50, 116), rgb(3, 18, 52) },
-		Candy = { rgb(20, 90, 204), rgb(6, 32, 120) },
-		Blob = { rgb(30, 152, 255), rgb(18, 88, 222) },
-		Stop = { rgb(255, 96, 116), rgb(150, 28, 52) },
-		TrackA = rgb(10, 30, 72),
-		TrackB = rgb(8, 26, 62),
-	},
 	ocean = {
 		Subtitle = "DEEP OCEAN EDITION",
 		Decor = "ocean",
@@ -265,32 +236,36 @@ local THEMES = {
 		TrackB = rgb(232, 222, 246),
 	},
 	xmas = {
-		Subtitle = "HOLIDAY EDITION",
+		Subtitle = "MERRY CHRISTMAS",
 		Decor = "snow",
+		Glass = 1, -- ventana y paneles semitransparentes
+		Round = 1.4, -- esquinas mas redondeadas
 		C = {
-			Plum = rgb(64, 44, 54),
-			PlumSoft = rgb(132, 108, 120),
-			Pink = rgb(226, 66, 84),
-			PinkDark = rgb(170, 38, 58),
-			PinkLight = rgb(255, 204, 208),
-			Lav = rgb(96, 188, 132),
-			LavLight = rgb(210, 238, 220),
-			Sky = rgb(146, 212, 240),
-			Mint = rgb(86, 190, 124),
-			MintDark = rgb(34, 120, 78),
-			Lemon = rgb(255, 214, 110),
-			Peach = rgb(255, 188, 150),
-			Red = rgb(236, 60, 72),
-			RedDark = rgb(170, 36, 54),
+			Plum = rgb(34, 52, 46),
+			PlumSoft = rgb(96, 124, 114),
+			Pink = rgb(198, 34, 56),
+			PinkDark = rgb(128, 18, 40),
+			PinkLight = rgb(242, 176, 186),
+			Lav = rgb(26, 124, 86),
+			LavLight = rgb(204, 232, 218),
+			Sky = rgb(150, 206, 236),
+			Mint = rgb(44, 152, 100),
+			MintDark = rgb(18, 98, 64),
+			Lemon = rgb(246, 196, 82),
+			Peach = rgb(242, 160, 120),
+			Red = rgb(214, 40, 58),
+			RedDark = rgb(128, 18, 40),
+			Snow = rgb(246, 251, 255),
+			SnowShade = rgb(168, 200, 230),
 		},
 		Confetti = { "Pink", "Mint", "Lemon", "Sky", "Lav", "Peach" },
-		Rainbow = { "Pink", "Mint", "Lemon", "Sky", "Mint", "Pink" },
-		BG = { rgb(255, 246, 246), rgb(236, 250, 241), rgb(226, 241, 255) },
-		Candy = { rgb(244, 98, 112), rgb(206, 48, 66) },
-		Blob = { rgb(236, 84, 96), rgb(255, 176, 110) },
-		Stop = { rgb(240, 100, 100), rgb(190, 44, 60) },
-		TrackA = rgb(232, 222, 224),
-		TrackB = rgb(222, 236, 228),
+		Rainbow = { "Pink", "Lemon", "Mint", "Pink", "Lemon", "Mint" },
+		BG = { rgb(236, 248, 250), rgb(222, 240, 236), rgb(246, 232, 236) },
+		Candy = { rgb(220, 62, 80), rgb(150, 24, 46) },
+		Blob = { rgb(210, 50, 70), rgb(246, 196, 82) },
+		Stop = { rgb(222, 80, 90), rgb(150, 24, 46) },
+		TrackA = rgb(214, 226, 222),
+		TrackB = rgb(226, 214, 218),
 	},
 	fall = {
 		Subtitle = "AUTUMN EDITION",
@@ -330,10 +305,10 @@ local function resolveTheme(name)
 		name = "fall"
 	end
 	if name == "auto" then
-		name = "crystal"
+		name = "xmas"
 	end
 	if not THEMES[name] then
-		name = "crystal"
+		name = "xmas"
 	end
 	return name
 end
@@ -355,6 +330,7 @@ local function applyTheme(name)
 	end
 	SURF, EDGE, FOCUS = T.Surf or WHITE, T.Edge or WHITE, T.Focus or WHITE
 	SHARP = T.Sharp == true
+	GLASS, ROUND = T.Glass or 0, T.Round or 1
 	FONT = T.Font and fontNamed(T.Font, Enum.Font.GothamBold) or Enum.Font.FredokaOne
 	FONT_BODY = T.FontBody and fontNamed(T.FontBody, Enum.Font.GothamMedium) or Enum.Font.GothamMedium
 	EASE_BACK = SHARP and Enum.EasingStyle.Quint or Enum.EasingStyle.Back
@@ -396,13 +372,13 @@ local function themeRequest(cfgTheme)
 	return ok and v or nil
 end
 
-UI_Library.Themes = { "crystal", "ocean", "auto", "xmas", "fall", "pastel" }
+UI_Library.Themes = { "xmas", "auto", "ocean", "fall", "pastel" }
 function UI_Library.SetTheme(name)
 	UI_Library.Theme = name
 	return applyTheme(name).Name
 end
 function UI_Library.GetTheme()
-	return CUR_THEME and CUR_THEME.Name or "crystal"
+	return CUR_THEME and CUR_THEME.Name or "xmas"
 end
 applyTheme(themeRequest(nil))
 
@@ -778,6 +754,170 @@ local function stringLights(maid, win, n)
 			loopTween(maid, b, rng:NextNumber(0.6, 1.1), { BackgroundTransparency = 0.55 }, Enum.EasingStyle.Sine, true)
 		end)
 	end
+end
+
+--------------------------------------------------------------------------
+-- NAVIDAD: nieve acumulada, bastones de caramelo y luces enredadas
+--------------------------------------------------------------------------
+-- monton de nieve en una esquina ("bl"|"br"|"tl"|"tr") con sombra, degradado y brillo
+local function snowPile(maid, parent, side, z, w, h)
+	local right = side == "br" or side == "tr"
+	local top = side == "tl" or side == "tr"
+	local holder = new("Frame", {
+		Name = "SnowPile_" .. side,
+		AnchorPoint = Vector2.new(right and 1 or 0, top and 0 or 1),
+		Position = UDim2.new(right and 1 or 0, 0, top and 0 or 1, 0),
+		Size = UDim2.fromOffset(w, h),
+		BackgroundTransparency = 1,
+		ZIndex = z,
+	}, parent)
+	local lumps = { { -0.02, 1.0, 1.7 }, { 0.44, 0.62, 1.15 }, { 0.82, 0.42, 0.75 } }
+	local mid = C.SnowShade:Lerp(C.Snow, 0.55)
+	for _, L in ipairs(lumps) do
+		local lw, lh = math.floor(w * L[2]), math.floor(h * L[3] * 2)
+		local px = right and (1 - L[1]) or L[1]
+		local function ell(extra, col, tr, zo, dy)
+			local e = new("Frame", {
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.new(px, 0, top and 0 or 1, dy or 0),
+				Size = UDim2.fromOffset(lw + extra, lh + extra),
+				BackgroundColor3 = col,
+				BackgroundTransparency = tr,
+				BorderSizePixel = 0,
+				ZIndex = z + zo,
+			}, holder)
+			corner(e, UDim.new(0.5, 0))
+			return e
+		end
+		ell(10, C.SnowShade, 0.6, 0, top and 3 or -3) -- sombra suave
+		local body = ell(0, C.Snow, 0.02, 1)
+		grad(body, { Rotation = top and -90 or 90, Color = ColorSequence.new(C.Snow, mid) })
+		local crest = (lh / 2 - lh * 0.1)
+		local hl = new("Frame", {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.new(px, 0, top and 0 or 1, top and crest or -crest),
+			Size = UDim2.fromOffset(math.floor(lw * 0.45), math.max(2, math.floor(lh * 0.08))),
+			BackgroundColor3 = WHITE,
+			BackgroundTransparency = 0.2,
+			BorderSizePixel = 0,
+			ZIndex = z + 2,
+		}, holder)
+		corner(hl, UDim.new(0.5, 0))
+		task.delay(rng:NextNumber(0, 1.5), function()
+			if not maid.dead then
+				loopTween(maid, hl, rng:NextNumber(1.4, 2.4), { BackgroundTransparency = 0.6 }, Enum.EasingStyle.Sine, true)
+			end
+		end)
+	end
+	return holder
+end
+
+-- franjas rojas y blancas con UIGradient de cortes duros
+local function stripeGrad(o, n, rot)
+	local k = {}
+	for i = 0, n - 1 do
+		local col = (i % 2 == 0) and C.Snow or C.Red
+		k[#k + 1] = ColorSequenceKeypoint.new(i == 0 and 0 or i / n, col)
+		k[#k + 1] = ColorSequenceKeypoint.new(i == n - 1 and 1 or (i + 1) / n - 0.002, col)
+	end
+	return grad(o, { Rotation = rot or 55, Color = ColorSequence.new(k) })
+end
+
+-- baston de caramelo "enterrado": su base queda bajo el borde y el monton de nieve la cubre
+local function candyCane(parent, h, x, fromRight, rot, dir, z)
+	local root = new("Frame", {
+		Name = "CandyCane",
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(fromRight and 1 or 0, fromRight and -x or x, 1, 10),
+		Size = UDim2.fromOffset(16, h),
+		Rotation = rot,
+		BackgroundTransparency = 1,
+		ZIndex = z,
+	}, parent)
+	local function piece(px, py, pw, ph)
+		local p = new("Frame", {
+			Position = UDim2.fromOffset(px, py),
+			Size = UDim2.fromOffset(pw, ph),
+			BackgroundColor3 = WHITE,
+			BorderSizePixel = 0,
+			ZIndex = z,
+		}, root)
+		corner(p, UDim.new(0.5, 0))
+		stroke(p, C.RedDark, 1, 0.55)
+		stripeGrad(p, 8, 55)
+		return p
+	end
+	local xs = dir == 1 and 10 or 0
+	local xd = dir == 1 and 0 or 10
+	piece(xs, 4, 6, h - 4) -- tallo
+	piece(0, 0, 16, 7) -- curva superior
+	piece(xd, 2, 6, 11) -- punta del gancho
+	return root
+end
+
+-- luces de navidad enredadas sobre un elemento (cable ondulado + focos que parpadean)
+local function tangleLights(maid, row, h)
+	local holder = new("Frame", {
+		Name = "TangledLights",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		ZIndex = 6,
+	}, row)
+	local cols = { C.Red, C.Lemon, C.Mint, C.Sky }
+	local N = 16
+	local function strand(baseY, phase, flip)
+		local prev = baseY + math.sin(phase) * 4
+		for i = 1, N do
+			local y = baseY + math.sin(phase + i * 1.15) * 4
+			local seg = new("Frame", {
+				AnchorPoint = Vector2.new(0, 0.5),
+				Position = UDim2.new((i - 1) / N, 0, 0, prev),
+				Size = UDim2.new(1 / N + 0.008, 0, 0, 2),
+				Rotation = math.deg(math.atan2(y - prev, 28)),
+				BackgroundColor3 = C.MintDark,
+				BorderSizePixel = 0,
+				ZIndex = 6,
+			}, holder)
+			if i % 2 == 0 then
+				local bulb = new("Frame", {
+					AnchorPoint = Vector2.new(0.5, flip and 1 or 0),
+					Position = UDim2.new((i - 0.5) / N, 0, 0, y + (flip and -1 or 1)),
+					Size = UDim2.fromOffset(7, 9),
+					BackgroundColor3 = cols[(i / 2 + (flip and 1 or 0)) % #cols + 1],
+					BorderSizePixel = 0,
+					ZIndex = 7,
+				}, holder)
+				corner(bulb, UDim.new(0.5, 0))
+				stroke(bulb, WHITE, 1, 0.3)
+				task.delay(rng:NextNumber(0, 1.2), function()
+					if not maid.dead and bulb.Parent then
+						loopTween(maid, bulb, rng:NextNumber(0.6, 1.1), { BackgroundTransparency = 0.55 }, Enum.EasingStyle.Sine, true)
+					end
+				end)
+			end
+			prev = y
+		end
+	end
+	strand(3, rng:NextNumber(0, 6), false)
+	strand(h - 6, rng:NextNumber(0, 6), true)
+	-- cable suelto que cuelga del extremo
+	local tail = new("Frame", {
+		Position = UDim2.new(1, -6, 0, 6),
+		Size = UDim2.fromOffset(2, 16),
+		BackgroundColor3 = C.MintDark,
+		BorderSizePixel = 0,
+		ZIndex = 6,
+	}, holder)
+	local tb = new("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 1, -1),
+		Size = UDim2.fromOffset(7, 9),
+		BackgroundColor3 = C.Lemon,
+		BorderSizePixel = 0,
+		ZIndex = 7,
+	}, tail)
+	corner(tb, UDim.new(0.5, 0))
+	loopTween(maid, tb, 0.8, { BackgroundTransparency = 0.5 }, Enum.EasingStyle.Sine, true)
 end
 
 --------------------------------------------------------------------------
@@ -1877,6 +2017,9 @@ function UI_Library.CreateWindow(cfg)
 		ZIndex = 10,
 	}, gui)
 	corner(win, 22)
+	if GLASS > 0 then
+		win.BackgroundTransparency = 0.2
+	end
 	grad(win, { Rotation = 60, Color = BG_SEQ })
 	local wscale = new("UIScale", { Scale = 0.001 }, win)
 	local wst = stroke(win, WHITE, 4, 0)
@@ -1923,8 +2066,16 @@ function UI_Library.CreateWindow(cfg)
 		waveBand(maid, fx, 6, 46, C.Lav, 0.9, 9, 1, 1)
 		waveBand(maid, fx, 14, 38, C.Pink, 0.92, 6, -1, 1)
 	elseif THEME.Decor == "snow" then
-		snowfall(maid, fx, 16, 1)
+		snowfall(maid, fx, 24, 1)
 		stringLights(maid, win, 14)
+		snowPile(maid, win, "tl", 2, 90, 12)
+		snowPile(maid, win, "tr", 2, 90, 12)
+		candyCane(win, 42, 30, false, -10, 1, 11)
+		candyCane(win, 32, 54, false, 9, 1, 11)
+		candyCane(win, 42, 30, true, 10, -1, 11)
+		candyCane(win, 32, 54, true, -9, -1, 11)
+		snowPile(maid, win, "bl", 12, 130, 20)
+		snowPile(maid, win, "br", 12, 130, 20)
 	elseif THEME.Decor == "leaves" then
 		fallingLeaves(maid, fx, 12, 1)
 	else
@@ -1944,7 +2095,7 @@ function UI_Library.CreateWindow(cfg)
 		Position = SHARP and UDim2.fromOffset(24, 26) or UDim2.fromOffset(8, 8),
 		Size = SHARP and UDim2.new(1, -48, 0, 46) or UDim2.new(1, -16, 0, 48),
 		BackgroundColor3 = SURF,
-		BackgroundTransparency = SHARP and 0.04 or 0.3,
+		BackgroundTransparency = SHARP and 0.04 or (0.3 + GLASS * 0.1),
 		BorderSizePixel = 0,
 		Active = true,
 		ZIndex = 3,
@@ -2052,7 +2203,7 @@ function UI_Library.CreateWindow(cfg)
 	local side = new("Frame", {
 		Size = UDim2.new(0, SIDE_W, 1, 0),
 		BackgroundColor3 = SURF,
-		BackgroundTransparency = SHARP and 0.06 or 0.45,
+		BackgroundTransparency = SHARP and 0.06 or (0.45 + GLASS * 0.15),
 		BorderSizePixel = 0,
 		ClipsDescendants = true,
 	}, body)
@@ -2096,7 +2247,7 @@ function UI_Library.CreateWindow(cfg)
 		Position = UDim2.fromOffset(SIDE_W + 8, 0),
 		Size = UDim2.new(1, -(SIDE_W + 8), 1, 0),
 		BackgroundColor3 = SURF,
-		BackgroundTransparency = SHARP and 0.08 or 0.35,
+		BackgroundTransparency = SHARP and 0.08 or (0.35 + GLASS * 0.15),
 		BorderSizePixel = 0,
 		ClipsDescendants = true,
 	}, body)
@@ -2827,7 +2978,7 @@ local function makeItem(tab, h, plain)
 	local row = new("Frame", {
 		Size = UDim2.new(1, 0, 0, h),
 		BackgroundColor3 = SHARP and C.LavLight or SURF,
-		BackgroundTransparency = plain and 1 or (SHARP and 0.1 or 0.12),
+		BackgroundTransparency = plain and 1 or (SHARP and 0.1 or (0.12 + GLASS * 0.16)),
 		BorderSizePixel = 0,
 	}, holder)
 	local st
@@ -3337,6 +3488,12 @@ function Tab:AddButton(str, callback)
 	})
 	local btn = hitButton(row, 8)
 	btn.Size = UDim2.new(1, 0, 0, 44)
+	if CUR_THEME and CUR_THEME.Decor == "snow" then
+		win._btnN = (win._btnN or 0) + 1
+		if win._btnN % 2 == 1 then
+			tangleLights(maid, row, 44)
+		end
+	end
 
 	hover(maid, btn, function()
 		tween(face, 0.2, { Position = UDim2.fromOffset(0, -2) }, EASE_BACK)
