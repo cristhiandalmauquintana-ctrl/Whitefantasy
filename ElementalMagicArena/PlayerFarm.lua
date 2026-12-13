@@ -1,4 +1,4 @@
---// Froggy Hub - ElementalMagicArena/PlayerFarm.lua (V58 - Center Idle & Max Distance)
+--// Froggy Hub - ElementalMagicArena/PlayerFarm.lua (V59 - Deep Tool Search)
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
@@ -7,11 +7,9 @@ local LocalPlayer = Players.LocalPlayer
 local env = (getgenv and getgenv()) or _G
 if env.__BF_PLAYERFARM_CLEANUP then pcall(env.__BF_PLAYERFARM_CLEANUP) end
 
--- 🔥 AUMENTO DE DISTANCIA Y COORDENADAS DEL CENTRO
 local Config = { Enabled = false, FollowDistance = 12, MaxTargetDistance = 1500, SelectedElement = "energy" }
 env.BF_PLAYERFARM_CONFIG = Config
 
--- Coordenada aproximada del centro de la arena (cerca de lava/energía)
 local ARENA_CENTER = Vector3.new(816, -14, 50)
 
 local FarmPanel = nil
@@ -98,16 +96,12 @@ local function disableNoclip()
     end
 end
 
+-- 🔥 BÚSQUEDA PROFUNDA DE ARMA (Busca en todas las carpetas)
 local function playerHasTool(p)
-    local char = p.Character
-    local backpack = p:FindFirstChild("Backpack")
-    if char then
-        local toolInHand = char:FindFirstChildOfClass("Tool")
-        if toolInHand and (toolInHand:FindFirstChild("Handle") or toolInHand:FindFirstChildWhichIsA("BasePart")) then return true end
-    end
-    if backpack then
-        for _, item in ipairs(backpack:GetChildren()) do
-            if item:IsA("Tool") and (item:FindFirstChild("Handle") or item:FindFirstChildWhichIsA("BasePart")) then return true end
+    -- Busca en absolutamente todo el modelo del jugador (incluye Character y Backpack)
+    for _, obj in ipairs(p:GetDescendants()) do
+        if obj:IsA("Tool") and (obj:FindFirstChild("Handle") or obj:FindFirstChildWhichIsA("BasePart")) then
+            return true
         end
     end
     return false
@@ -288,7 +282,7 @@ local function startFarm()
 
             if not currentTarget then currentTarget = getClosestPlayer() end
 
-            -- 🔥 LÓGICA DE MOVIMIENTO (Enemigo o Centro)
+            -- 🔥 LÓGICA DE MOVIMIENTO
             if currentTarget and currentTarget.Character then
                 local targetRoot = currentTarget.Character:FindFirstChild("HumanoidRootPart")
                 if targetRoot then
@@ -296,7 +290,6 @@ local function startFarm()
                     bodyPos.Position = bodyPos.Position:Lerp(targetPos, 0.2) 
                 end
             else
-                -- Si no hay nadie, volar al centro de la arena
                 local idlePos = ARENA_CENTER + Vector3.new(0, Config.FollowDistance, 0)
                 bodyPos.Position = bodyPos.Position:Lerp(idlePos, 0.1) 
             end
