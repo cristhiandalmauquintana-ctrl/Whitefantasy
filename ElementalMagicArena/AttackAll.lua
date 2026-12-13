@@ -1,4 +1,4 @@
---// Froggy Hub - ElementalMagicArena/AttackAll.lua (V33 - NO INVENTORY FORCE)
+--// Froggy Hub - ElementalMagicArena/AttackAll.lua (V34 - Stealth Distance)
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 local PhysicsService = game:GetService("PhysicsService")
@@ -8,7 +8,8 @@ local LocalPlayer = Players.LocalPlayer
 local env = (getgenv and getgenv()) or _G
 if env.__BF_ATTACKALL_CLEANUP then pcall(env.__BF_ATTACKALL_CLEANUP) end
 
-local Config = { Enabled = false, Size = 360 }
+-- 🔥 NUEVO: Hitbox reducido a 20 (Stealth)
+local Config = { Enabled = false, Size = 20 }
 env.BF_ATTACKALL_CONFIG = Config
 
 local SWORD_GROUP = "FroggySword"
@@ -109,13 +110,12 @@ task.spawn(function()
     end
 end)
 
--- 5. BUCLE DEL FLICKER (SIN AUTO-EQUIPAR)
+-- 5. BUCLE DEL FLICKER
 task.spawn(function()
     while task.wait(0.1) do
         if Config.Enabled then
             applyCollisionGroups() 
             
-            -- 🔥 CORREGIDO: Solo revisa si YA tienes algo equipado. No te obliga a equiparte nada.
             local char = LocalPlayer.Character
             local tool = char and char:FindFirstChildOfClass("Tool")
             
@@ -125,7 +125,6 @@ task.spawn(function()
                 restoreSword(tool)
                 task.wait(0.25)
             end
-            -- Si no tienes tool, simplemente no hace nada y espera.
         end
     end
 end)
