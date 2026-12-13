@@ -4,6 +4,9 @@
     Es un modulo independiente: no necesita design.lua para funcionar, pero se
     integra con sus pestañas.
 
+    NOVEDADES v2.2 (Navidad)
+        - Anim.Ambient(parent, "snow"), Decor.Ornament, boton estilo "candy".
+        - SetTheme ahora tambien recolorea nenufares, ranas, koi y madera.
     NOVEDADES v2.1
         - Tema "ocean" (azules profundos, el nuevo por defecto): Assets.Extend(Window) lo copia
           de la ventana de design.lua v5; sin ventana usa Assets.SetTheme("ocean").
@@ -62,7 +65,7 @@ local UserInputService = game:GetService("UserInputService")
 local Players = game:GetService("Players")
 
 local rng = Random.new()
-local Assets = { Version = "2.1.0" }
+local Assets = { Version = "2.2.0" }
 
 --------------------------------------------------------------------------
 -- PALETA Y FUENTES
@@ -136,6 +139,13 @@ function Assets.SetTheme(name)
 	C.Neon, C.NeonDim, C.AccentDark = T.Pink, T.PinkLight, T.PinkDark
 	C.WaterDark, C.WaterMid, C.WaterLight, C.WaterCut = T.LavLight, T.Lav, T.Sky, T.LavLight
 	C.Wood, C.Forest, C.Gold, C.Red = T.PinkLight, T.Pink, T.Lemon, T.Red
+	local black = Color3.fromRGB(0, 0, 0)
+	C.PadGreen, C.PadLight, C.PadDark = T.Lav, T.Mint, T.Lav:Lerp(black, 0.4)
+	C.FrogGreen, C.FrogDark, C.FrogBelly = T.Mint, T.Mint:Lerp(black, 0.4), T.LavLight
+	C.Koi, C.Pink = T.Pink, T.Pink
+	C.WoodLight, C.WoodDark = T.PinkLight, T.PinkDark
+	C.Berry, C.BerryDark = T.Pink, T.PinkDark
+	C.Amber = T.Lemon
 	NOTIFY_KINDS.info, NOTIFY_KINDS.success, NOTIFY_KINDS.warn, NOTIFY_KINDS.danger = T.Sky, T.Mint, T.Lemon, T.Red
 	currentTheme = name
 	return name
@@ -635,6 +645,50 @@ function Decor.Cattail(parent, height, position, opts)
 	return root
 end
 
+-- Bola de Navidad (se balancea). Opts.Color, Opts.Swing = false para dejarla quieta
+function Decor.Ornament(parent, size, position, opts)
+	opts = opts or {}
+	local root = new("Frame", {
+		Name = "Ornament",
+		Size = UDim2.fromOffset(size, size),
+		Position = position or UDim2.new(),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		BackgroundTransparency = 1,
+		ZIndex = opts.ZIndex or 1,
+	}, parent)
+	local ball = new("Frame", {
+		Size = UDim2.fromScale(0.85, 0.85),
+		Position = UDim2.fromScale(0.5, 0.58),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		BackgroundColor3 = opts.Color or Color3.fromRGB(226, 66, 84),
+		BorderSizePixel = 0,
+	}, root)
+	corner(ball, UDim.new(0.5, 0))
+	local cap = new("Frame", {
+		Size = UDim2.fromScale(0.3, 0.14),
+		Position = UDim2.fromScale(0.5, 0.08),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		BackgroundColor3 = C.Gold,
+		BorderSizePixel = 0,
+	}, root)
+	corner(cap, UDim.new(0, 2))
+	local shine = new("Frame", {
+		Size = UDim2.fromScale(0.22, 0.22),
+		Position = UDim2.fromScale(0.25, 0.25),
+		BackgroundColor3 = C.White,
+		BackgroundTransparency = 0.35,
+		BorderSizePixel = 0,
+	}, ball)
+	corner(shine, UDim.new(0.5, 0))
+	if opts.Swing ~= false then
+		local p = root.Position
+		root.AnchorPoint = Vector2.new(0.5, 0)
+		root.Position = UDim2.new(p.X.Scale, p.X.Offset, p.Y.Scale, p.Y.Offset - size / 2)
+		loop(root, 1.6, { Rotation = 8 })
+	end
+	return root
+end
+
 --------------------------------------------------------------------------
 -- ANIMACIONES EXTRA
 --------------------------------------------------------------------------
@@ -865,6 +919,33 @@ function Anim.Ambient(parent, kind, opts)
 				task.delay(1.3, function()
 					if ring.Parent then
 						ring:Destroy()
+					end
+				end)
+			end
+		end)
+	elseif kind == "snow" then
+		task.spawn(function()
+			while alive do
+				task.wait(rng:NextNumber(0.1, 0.35) / rate)
+				if not alive then
+					break
+				end
+				local s = rng:NextInteger(3, 7)
+				local x = rng:NextNumber(0, 1)
+				local f = new("Frame", {
+					Size = UDim2.fromOffset(s, s),
+					AnchorPoint = Vector2.new(0.5, 0.5),
+					Position = UDim2.new(x, 0, 0, -s),
+					BackgroundColor3 = C.White,
+					BackgroundTransparency = rng:NextNumber(0.1, 0.5),
+					BorderSizePixel = 0,
+				}, layer)
+				corner(f, UDim.new(0.5, 0))
+				local T = rng:NextNumber(4, 8)
+				tween(f, T, { Position = UDim2.new(x + rng:NextNumber(-0.1, 0.1), 0, 1.05, 0) }, Enum.EasingStyle.Linear)
+				task.delay(T, function()
+					if f.Parent then
+						f:Destroy()
 					end
 				end)
 			end
@@ -1371,7 +1452,22 @@ SKINS.berry = function(p)
 	new("UIGradient", { Color = ColorSequence.new(Color3.fromRGB(225, 80, 100), C.BerryDark), Rotation = 90 }, p)
 	return { stroke = st, base = C.BerryDark, hover = C.Gold, text = C.White, textHover = C.Gold }
 end
-Assets.ButtonStyles = { "wood", "stone", "lily", "pill", "outline", "berry" }
+SKINS.candy = function(p)
+	corner(p, UDim.new(0, 12))
+	p.BackgroundColor3 = Color3.fromRGB(245, 245, 245)
+	local st = stroke(p, Color3.fromRGB(170, 38, 58), 2)
+	for i = -3, 8 do
+		new("Frame", {
+			Size = UDim2.new(0, 10, 2, 0),
+			Position = UDim2.new(0, i * 22, -0.5, 0),
+			Rotation = 30,
+			BackgroundColor3 = Color3.fromRGB(226, 66, 84),
+			BorderSizePixel = 0,
+		}, p)
+	end
+	return { stroke = st, base = Color3.fromRGB(170, 38, 58), hover = C.Gold, text = C.White, textHover = C.Gold }
+end
+Assets.ButtonStyles = { "wood", "stone", "lily", "pill", "outline", "berry", "candy" }
 
 local function parseButtonSize(size)
 	if typeof(size) == "UDim2" then
@@ -1421,6 +1517,10 @@ function Assets.CreateButton(parent, cfg)
 		ZIndex = 5,
 	}, plank)
 	new("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6) }, btn)
+	if style == "candy" then
+		btn.TextStrokeTransparency = 0.2
+		btn.TextStrokeColor3 = Color3.fromRGB(120, 20, 36)
+	end
 
 	local enabled = not cfg.Disabled
 	local function paintDisabled()
