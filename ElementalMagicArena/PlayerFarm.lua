@@ -1,4 +1,4 @@
---// Froggy Hub - ElementalMagicArena/PlayerFarm.lua (V42 - Stalker Mode)
+--// Froggy Hub - ElementalMagicArena/PlayerFarm.lua (V43 - Stalker + Noclip)
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
@@ -7,7 +7,6 @@ local LocalPlayer = Players.LocalPlayer
 local env = (getgenv and getgenv()) or _G
 if env.__BF_PLAYERFARM_CLEANUP then pcall(env.__BF_PLAYERFARM_CLEANUP) end
 
--- 🔥 NUEVA CONFIGURACIÓN: Distancia de seguimiento
 local Config = { Enabled = false, FollowDistance = 12 }
 env.BF_PLAYERFARM_CONFIG = Config
 
@@ -17,8 +16,9 @@ local uiCleanerCon = nil
 local bodyPos = nil
 local currentTarget = nil
 local kills = 0
+local noclipCon = nil
 
--- Spoof de Skin (Noob Gris)
+-- 1. SPOOF SKIN
 local function spoofSkin()
     local char = LocalPlayer.Character
     if not char then return end
@@ -32,7 +32,7 @@ local function spoofSkin()
     end
 end
 
--- UI Cleaner
+-- 2. UI CLEANER
 local function onGuiAdded(obj)
     if not Config.Enabled or not obj then return end
     if obj:IsA("ScreenGui") or obj:IsA("Frame") then
@@ -45,7 +45,39 @@ local function onGuiAdded(obj)
     end
 end
 
--- Buscar jugador más cercano
+-- 3. NOCLIP (Atravesar paredes)
+local function enableNoclip()
+    if noclipCon then return end
+    noclipCon = RunService.Stepped:Connect(function()
+        if not Config.Enabled then return end
+        local char = LocalPlayer.Character
+        if char then
+            for _, part in ipairs(char:GetDescendants()) do
+                if part:IsA("BasePart") and part.CanCollide then
+                    part.CanCollide = false
+                end
+            end
+        end
+    end)
+end
+
+local function disableNoclip()
+    if noclipCon then
+        noclipCon:Disconnect()
+        noclipCon = nil
+    end
+    -- Restaurar colisión
+    local char = LocalPlayer.Character
+    if char then
+        for _, part in ipairs(char:GetDescendants()) do
+            if part:IsA("BasePart") then
+                part.CanCollide = true
+            end
+        end
+    end
+end
+
+-- 4. BÚSQUEDA DE JUGADOR CERCANO
 local function getClosestPlayer()
     local closestPlayer = nil
     local shortestDist = math.huge
@@ -69,73 +101,66 @@ local function getClosestPlayer()
     return closestPlayer
 end
 
--- Equipar arma automáticamente
-local function equipWeaponWithWait()
+-- 5. EQUIPAMIENTO PRIORITARIO
+local function forceEquip()
     local char = LocalPlayer.Character
-    if not char then return false end
+    if not char then return end
     local hum = char:FindFirstChildOfClass("Humanoid")
-    if not hum then return false end
+    if not hum then return end
 
     local currentTool = char:FindFirstChildOfClass("Tool")
+    
+    -- Si ya tiene un arma equipada (con Handle), terminamos
     if currentTool and (currentTool:FindFirstChild("Handle") or currentTool:FindFirstChildWhichIsA("BasePart")) then 
         return true 
     end
 
+    -- Si no, buscar el arma en la mochila
     local backpack = LocalPlayer:FindFirstChild("Backpack")
     if not backpack then return false end
 
-    for i = 1, 10 do
-        local tool = char:FindFirstChildOfClass("Tool")
-        if tool and (tool:FindFirstChild("Handle") or tool:FindFirstChildWhichIsA("BasePart")) then 
-            return true 
+    for _, item in ipairs(backpack:GetChildren()) do
+        if item:IsA("Tool") and (item:FindFirstChild("Handle") or item:FindFirstChildWhichIsA("BasePart")) then
+            pcall(function() hum:EquipTool(item) end)
+            return true
         end
-
-        for _, item in ipairs(backpack:GetChildren()) do
-            if item:IsA("Tool") and (item:FindFirstChild("Handle") or item:FindFirstChildWhichIsA("BasePart")) then
-                pcall(function() hum:EquipTool(item) end)
-                task.wait(0.1)
-                break
-            end
-        end
-        task.wait(0.4)
     end
     return false
 end
 
--- Iniciar el Farm
+-- 6. INICIAR FARM
 local function startFarm()
     local char = LocalPlayer.Character
     local root = char and char:FindFirstChild("HumanoidRootPart")
     local hum = char and char:FindFirstChildOfClass("Humanoid")
     if not root or not hum then return end
 
-    -- Preparar personaje
     root.Anchored = false
     hum.PlatformStand = true
 
-    -- Crear BodyPosition para el seguimiento
+    -- Activar Noclip
+    enableNoclip()
+
+    -- Crear BodyPosition
     local bp = Instance.new("BodyPosition")
     bp.Name = "FarmBP"
     bp.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
     bp.P = 50000
     bp.D = 2000
-    bp.Position = root.Position -- Posición inicial
+    bp.Position = root.Position
     bp.Parent = root
     bodyPos = bp
 
-    -- Ocultar cuerpo
     for _, p in ipairs(char:GetDescendants()) do
         if p:IsA("BasePart") then p.LocalTransparencyModifier = 1 end
     end
 
     spoofSkin()
 
-    -- Activar AttackAll
     if env.BF_ATTACKALL_CONFIG then 
         env.BF_ATTACKALL_CONFIG.Enabled = true 
     end
 
-    -- UI Cleaner
     local pg = LocalPlayer:FindFirstChild("PlayerGui")
     if pg then
         if uiCleanerCon then uiCleanerCon:Disconnect() end
@@ -150,17 +175,20 @@ local function startFarm()
         })
     end
 
-    -- Bucle principal del Perseguidor (Stalker)
+    -- Bucle del Perseguidor
     task.spawn(function()
         while Config.Enabled and bodyPos and bodyPos.Parent do
             task.wait(0.1)
             
+            -- 🔥 PRIORIDAD 1: Asegurar que el arma esté equipada SIEMPRE
+            forceEquip()
+
             -- Verificar si el objetivo actual sigue vivo
             if currentTarget then
                 local tChar = currentTarget.Character
                 local tHum = tChar and tChar:FindFirstChildOfClass("Humanoid")
                 if not tChar or not tHum or tHum.Health <= 0 then
-                    currentTarget = nil -- El objetivo murió, buscar otro
+                    currentTarget = nil
                     kills = kills + 1
                 end
             end
@@ -168,20 +196,13 @@ local function startFarm()
             -- Si no hay objetivo, buscar al más cercano
             if not currentTarget then
                 currentTarget = getClosestPlayer()
-                if currentTarget then
-                    -- Asegurar arma equipada
-                    equipWeaponWithWait()
-                end
             end
 
-            -- Mover el BodyPosition hacia el objetivo (12 studs de distancia)
+            -- Mover el BodyPosition hacia el objetivo
             if currentTarget and currentTarget.Character then
                 local targetRoot = currentTarget.Character:FindFirstChild("HumanoidRootPart")
                 if targetRoot then
-                    -- Calcula la posición: 12 studs arriba del enemigo (para evitar que lo empuje)
                     local targetPos = targetRoot.Position + Vector3.new(0, Config.FollowDistance, 0)
-                    
-                    -- Suavizar el movimiento para que no sea un teleport brusco (evita rubberbanding)
                     local currentPos = bodyPos.Position
                     bodyPos.Position = currentPos:Lerp(targetPos, 0.2) 
                 end
@@ -189,7 +210,6 @@ local function startFarm()
         end
     end)
 
-    -- Bucle de estadísticas de la UI
     if uiLoop then task.cancel(uiLoop) end
     uiLoop = task.spawn(function()
         while Config.Enabled do
@@ -207,11 +227,13 @@ local function startFarm()
     end)
 end
 
--- Detener el Farm
+-- 7. DETENER FARM
 local function stopFarm()
     if env.BF_ATTACKALL_CONFIG then 
         env.BF_ATTACKALL_CONFIG.Enabled = false 
     end
+
+    disableNoclip()
 
     local char = LocalPlayer.Character
     local root = char and char:FindFirstChild("HumanoidRootPart")
@@ -232,7 +254,6 @@ local function stopFarm()
     bodyPos = nil
 end
 
--- Reiniciar si el jugador muere
 LocalPlayer.CharacterAdded:Connect(function()
     if Config.Enabled then
         if FarmPanel then FarmPanel:Destroy(); FarmPanel = nil end
