@@ -1,10 +1,10 @@
---// TrueMain.lua - DEEP BLUE HUB (V5.9.1 - Defaults Fix)
+--// TrueMain.lua - DEEP BLUE HUB (V5.9.2 - Manual Save Config)
 local GITHUB_USER = "cristhiandalmauquintana-ctrl"
 local GITHUB_REPO = "Whitefantasy"
 local BRANCH = "main"
 local ROOT = "https://raw.githubusercontent.com/"..GITHUB_USER.."/"..GITHUB_REPO.."/"..BRANCH.."/"
 
-local SCRIPT_VERSION = "5.9.1" -- 🔥 ACTUALIZADO
+local SCRIPT_VERSION = "5.9.2" -- 🔥 ACTUALIZADO
 
 local Players = game:GetService("Players")
 local LocalPlayer = Players.LocalPlayer
@@ -78,9 +78,18 @@ local function SaveConfig()
     end
 end
 
+local function DeleteConfig()
+    if delfile then
+        pcall(function() delfile("DeepBlueConfig.json") end)
+    elseif writefile then
+        pcall(function() writefile("DeepBlueConfig.json", "{}") end)
+    end
+    SavedState = {} -- Limpiar la tabla en memoria
+end
+
 local Translations = {
-    ["es"] = { title = "DEEP BLUE HUB", subtitle = "CRYSTAL EDITION", tab_main = "PRINCIPAL", tab_combat = "COMBATE", tab_visual = "VISUAL", tab_movement = "MOVIMIENTO", tab_farm = "AUTO FARM", tab_config = "CONFIG", rejoin = "RECONECTAR", lang_sel = "IDIOMA", lang_desc = "Selecciona idioma.", auto_combat = "AUTO COMBAT", m1_delay = "RETRASO M1", hitbox = "HITBOX", hitbox_size = "TAMAÑO", attack_distance = "ATTACK DISTANCE X2", attack_all_warn = "Auto ataque sigiloso.", select_element = "ELEMENTO", esp = "ESP", boxes = "CAJAS", tracers = "TRACERS", health = "VIDA", speed = "SPEED", speed_val = "VELOCIDAD", jump = "JUMP", jump_val = "SALTO", farm_players = "FARM", farm_desc = "Elige elemento.", touch_tp = "TOUCH TP", tourney_desc = "PvP.", silent_collect = "SILENT COLLECT", no_robux = "NO ROBUX", no_robux_desc = "Bloquea tiendas.", no_popups = "NO POPUPS", no_popups_desc = "Bloquea ventanas.", dev_zone = "DEV ZONE", pass = "CLAVE", unlock = "DESBLOQUEAR", destroy_ui = "DESTRUIR UI", webhook_url = "URL WEBHOOK DISCORD" },
-    ["en"] = { title = "DEEP BLUE HUB", subtitle = "CRYSTAL EDITION", tab_main = "MAIN", tab_combat = "COMBAT", tab_visual = "VISUAL", tab_movement = "MOVEMENT", tab_farm = "AUTO FARM", tab_config = "CONFIG", rejoin = "REJOIN", lang_sel = "LANGUAGE", lang_desc = "Select language.", auto_combat = "AUTO COMBAT", m1_delay = "M1 DELAY", hitbox = "HITBOX", hitbox_size = "SIZE", attack_distance = "ATTACK DISTANCE X2", attack_all_warn = "Stealth auto attack.", select_element = "ELEMENT", esp = "ESP", boxes = "BOXES", tracers = "TRACERS", health = "HEALTH", speed = "SPEED", speed_val = "SPEED", jump = "JUMP", jump_val = "JUMP", farm_players = "FARM", farm_desc = "Select element.", touch_tp = "TOUCH TP", tourney_desc = "PvP.", silent_collect = "SILENT COLLECT", no_robux = "NO ROBUX", no_robux_desc = "Blocks shops.", no_popups = "NO POPUPS", no_popups_desc = "Blocks menus.", dev_zone = "DEV ZONE", pass = "PASS", unlock = "UNLOCK", destroy_ui = "DESTROY UI", webhook_url = "DISCORD WEBHOOK URL" }
+    ["es"] = { title = "DEEP BLUE HUB", subtitle = "CRYSTAL EDITION", tab_main = "PRINCIPAL", tab_combat = "COMBATE", tab_visual = "VISUAL", tab_movement = "MOVIMIENTO", tab_farm = "AUTO FARM", tab_config = "CONFIG", rejoin = "RECONECTAR", lang_sel = "IDIOMA", lang_desc = "Selecciona idioma.", auto_combat = "AUTO COMBAT", m1_delay = "RETRASO M1", hitbox = "HITBOX", hitbox_size = "TAMAÑO", attack_distance = "ATTACK DISTANCE X2", attack_all_warn = "Auto ataque sigiloso.", select_element = "ELEMENTO", esp = "ESP", boxes = "CAJAS", tracers = "TRACERS", health = "VIDA", speed = "SPEED", speed_val = "VELOCIDAD", jump = "JUMP", jump_val = "SALTO", farm_players = "FARM", farm_desc = "Elige elemento.", touch_tp = "TOUCH TP", tourney_desc = "PvP.", silent_collect = "SILENT COLLECT", no_robux = "NO ROBUX", no_robux_desc = "Bloquea tiendas.", no_popups = "NO POPUPS", no_popups_desc = "Bloquea ventanas.", dev_zone = "DEV ZONE", pass = "CLAVE", unlock = "DESBLOQUEAR", destroy_ui = "DESTRUIR UI", webhook_url = "URL WEBHOOK DISCORD", save_cfg = "GUARDAR CONFIG", del_cfg = "BORRAR CONFIG" },
+    ["en"] = { title = "DEEP BLUE HUB", subtitle = "CRYSTAL EDITION", tab_main = "MAIN", tab_combat = "COMBAT", tab_visual = "VISUAL", tab_movement = "MOVEMENT", tab_farm = "AUTO FARM", tab_config = "CONFIG", rejoin = "REJOIN", lang_sel = "LANGUAGE", lang_desc = "Select language.", auto_combat = "AUTO COMBAT", m1_delay = "M1 DELAY", hitbox = "HITBOX", hitbox_size = "SIZE", attack_distance = "ATTACK DISTANCE X2", attack_all_warn = "Stealth auto attack.", select_element = "ELEMENT", esp = "ESP", boxes = "BOXES", tracers = "TRACERS", health = "HEALTH", speed = "SPEED", speed_val = "SPEED", jump = "JUMP", jump_val = "JUMP", farm_players = "FARM", farm_desc = "Select element.", touch_tp = "TOUCH TP", tourney_desc = "PvP.", silent_collect = "SILENT COLLECT", no_robux = "NO ROBUX", no_robux_desc = "Blocks shops.", no_popups = "NO POPUPS", no_popups_desc = "Blocks menus.", dev_zone = "DEV ZONE", pass = "PASS", unlock = "UNLOCK", destroy_ui = "DESTROY UI", webhook_url = "DISCORD WEBHOOK URL", save_cfg = "SAVE CONFIG", del_cfg = "DELETE CONFIG" }
 }
 
 local currentLang = "en"
@@ -176,7 +185,6 @@ if NoRobuxC then NoRobuxC.Enabled = true end
 if NoPopUpsC then NoPopUpsC.Enabled = true end
 if ScraperC then ScraperC.Enabled = true end
 
--- Función para restaurar estados guardados
 local function restoreToggle(configObj, savedKey, uiElement, defaultState)
     if configObj and SavedState[savedKey] ~= nil then
         configObj.Enabled = SavedState[savedKey]
@@ -187,7 +195,7 @@ local function restoreToggle(configObj, savedKey, uiElement, defaultState)
 end
 
 -- ==========================================
--- CONEXIÓN UI (Defaults Optimizados)
+-- CONEXIÓN UI
 -- ==========================================
 
 TabMain:AddButton(L("rejoin"), function()
@@ -204,13 +212,12 @@ if CombC then
     local t = TabCombat:AddToggle(L("auto_combat"), false, function(state) 
         CombC.Enabled = state 
         SavedState.AutoCombat = state
-        SaveConfig()
+        -- Ya no se guarda automáticamente
     end)
     restoreToggle(CombC, "AutoCombat", t, false)
     TabCombat:AddSlider(L("m1_delay"), 0.1, 1.0, CombC.M1Delay or 0.3, function(val) 
         CombC.M1Delay = val 
         SavedState.M1Delay = val
-        SaveConfig()
     end, 0.1)
 end
 
@@ -221,13 +228,11 @@ if HitC then
     local t = TabCombat:AddToggle(L("hitbox"), false, function(state) 
         HitC.Enabled = state 
         SavedState.Hitbox = state
-        SaveConfig()
     end)
     restoreToggle(HitC, "Hitbox", t, false)
     hitboxSlider = TabCombat:AddSlider(L("hitbox_size"), 35, 500, HitC.Size or 35, function(val) 
         HitC.Size = val 
         SavedState.HitboxSize = val
-        SaveConfig()
     end, 1)
     
     task.defer(function()
@@ -243,20 +248,17 @@ if AttackAllC then
     local t = TabCombat:AddToggle(L("attack_distance"), false, function(state) 
         AttackAllC.Enabled = state 
         SavedState.AttackAll = state
-        SaveConfig()
     end)
     restoreToggle(AttackAllC, "AttackAll", t, false)
     
     TabCombat:AddSlider(L("hitbox_size"), 10, 50, AttackAllC.Size or 20, function(val) 
         AttackAllC.Size = val
         SavedState.AttackAllSize = val
-        SaveConfig()
     end, 1)
     
     TabCombat:AddDropdown(L("select_element"), SharedElements, AttackAllC.SelectedElement or "energy", function(val) 
         AttackAllC.SelectedElement = val 
         SavedState.AttackAllElement = val
-        SaveConfig()
     end)
     TabCombat:AddInfo(L("attack_all_warn"))
 end
@@ -266,7 +268,6 @@ if TouchTPC then
     local t = TabCombat:AddToggle(L("touch_tp"), false, function(state)
         if TouchTPC.SetEnabled then TouchTPC.SetEnabled(state) end
         SavedState.TouchTP = state
-        SaveConfig()
     end)
     restoreToggle(TouchTPC, "TouchTP", t, false)
 end
@@ -275,7 +276,6 @@ if EspC then
     local t1 = TabVisual:AddToggle(L("esp"), false, function(state) 
         EspC.Enabled = state 
         SavedState.ESP = state
-        SaveConfig()
     end)
     restoreToggle(EspC, "ESP", t1, false)
     TabVisual:AddToggle(L("boxes"), false, function(state) EspC.Boxes = state end)
@@ -287,25 +287,21 @@ if MoveC then
     local t = TabMovement:AddToggle(L("speed"), false, function(state) 
         MoveC.SpeedEnabled = state 
         SavedState.Speed = state
-        SaveConfig()
     end)
     restoreToggle(MoveC, "Speed", t, false)
     TabMovement:AddSlider(L("speed_val"), 16, 200, MoveC.Speed or 60, function(val) 
         MoveC.Speed = val 
         SavedState.SpeedVal = val
-        SaveConfig()
     end, 1)
     
     local tj = TabMovement:AddToggle(L("jump"), false, function(state) 
         MoveC.JumpEnabled = state 
         SavedState.Jump = state
-        SaveConfig()
     end)
     restoreToggle(MoveC, "Jump", tj, false)
     TabMovement:AddSlider(L("jump_val"), 50, 300, MoveC.JumpPower or 100, function(val) 
         MoveC.JumpPower = val 
         SavedState.JumpVal = val
-        SaveConfig()
     end, 1)
 end
 
@@ -314,25 +310,21 @@ if FarmC then
     local t = TabFarm:AddToggle(L("farm_players"), false, function(state) 
         FarmC.Enabled = state 
         SavedState.Farm = state
-        SaveConfig()
     end)
     restoreToggle(FarmC, "Farm", t, false)
     
     TabFarm:AddDropdown(L("select_element"), SharedElements, FarmC.SelectedElement or "energy", function(val)
         FarmC.SelectedElement = val
         SavedState.FarmElement = val
-        SaveConfig()
     end)
     TabFarm:AddInfo(L("farm_desc"))
 end
 
 if SilentCollectC then
     TabConfig:AddSection("UTILIDADES")
-    -- 🔥 CORRECCIÓN: Silent Collect por defecto en TRUE
     local t = TabConfig:AddToggle(L("silent_collect"), true, function(state) 
         SilentCollectC.Enabled = state 
         SavedState.SilentCollect = state
-        SaveConfig()
     end)
     restoreToggle(SilentCollectC, "SilentCollect", t, true)
 end
@@ -342,13 +334,11 @@ if HopC then
     local t = TabConfig:AddToggle("AUTO SERVER HOP", false, function(state) 
         HopC.Enabled = state 
         SavedState.ServerHop = state
-        SaveConfig()
     end)
     restoreToggle(HopC, "ServerHop", t, false)
     TabConfig:AddSlider("TIEMPO (MIN)", 5, 60, (HopC.HopTime and HopC.HopTime / 60) or 20, function(val) 
         HopC.HopTime = val * 60 
         SavedState.HopTime = val
-        SaveConfig()
     end, 1)
 end
 
@@ -357,7 +347,6 @@ if NoRobuxC then
     local t = TabConfig:AddToggle(L("no_robux"), true, function(state) 
         NoRobuxC.Enabled = state 
         SavedState.NoRobux = state
-        SaveConfig()
     end)
 end
 
@@ -365,14 +354,24 @@ if NoPopUpsC then
     local t = TabConfig:AddToggle(L("no_popups"), true, function(state) 
         NoPopUpsC.Enabled = state 
         SavedState.NoPopUps = state
-        SaveConfig()
     end)
 end
+
+-- 🔥 SECCIÓN DE CONFIGURACIÓN (Guardar/Borrar Manual)
+TabConfig:AddSection("CONFIGURACIÓN")
+TabConfig:AddButton(L("save_cfg"), function()
+    SaveConfig()
+    Window:Notify({Title = "Config", Content = "Configuración guardada correctamente.", Type = "success", Duration = 3})
+end)
+
+TabConfig:AddButton(L("del_cfg"), function()
+    DeleteConfig()
+    Window:Notify({Title = "Config", Content = "Configuración borrada. Reinicia el script para ver los cambios.", Type = "info", Duration = 5})
+end)
 
 TabConfig:AddSection("DATA SCRAPING")
 local webhookBox = TabConfig:AddTextbox(L("webhook_url"), SavedState.WebhookURL or "", "https://discord.com/api/webhooks/...", function(txt)
     SavedState.WebhookURL = txt
-    SaveConfig()
     if ScraperC and ScraperC.WebhookURL then
         ScraperC.WebhookURL = txt
     end
@@ -382,7 +381,6 @@ if ScraperC then
     local t = TabConfig:AddToggle("DISCORD SCRAPER", true, function(state)
         ScraperC.Enabled = state
         SavedState.Scraper = state
-        SaveConfig()
     end)
 end
 
