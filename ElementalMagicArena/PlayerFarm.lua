@@ -1,4 +1,4 @@
---// Froggy Hub - ElementalMagicArena/PlayerFarm.lua (V56 - Anti-Loop & Weapon Fix)
+--// Froggy Hub - ElementalMagicArena/PlayerFarm.lua (V58 - Center Idle & Max Distance)
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
@@ -7,8 +7,12 @@ local LocalPlayer = Players.LocalPlayer
 local env = (getgenv and getgenv()) or _G
 if env.__BF_PLAYERFARM_CLEANUP then pcall(env.__BF_PLAYERFARM_CLEANUP) end
 
-local Config = { Enabled = false, FollowDistance = 12, MaxTargetDistance = 300, SelectedElement = "energy" }
+-- 🔥 AUMENTO DE DISTANCIA Y COORDENADAS DEL CENTRO
+local Config = { Enabled = false, FollowDistance = 12, MaxTargetDistance = 1500, SelectedElement = "energy" }
 env.BF_PLAYERFARM_CONFIG = Config
+
+-- Coordenada aproximada del centro de la arena (cerca de lava/energía)
+local ARENA_CENTER = Vector3.new(816, -14, 50)
 
 local FarmPanel = nil
 local uiLoop = nil
@@ -17,7 +21,7 @@ local bodyPos = nil
 local currentTarget = nil
 local kills = 0
 local noclipCon = nil
-local isStarting = false -- 🔥 CANDADO PARA EVITAR EL BUCLE
+local isStarting = false
 
 local ElementData = {
     ["energy"] = {Y=-14.51,X=816.06,Z=37.42}, ["luz"] = {Y=-14.51,X=815.31,Z=16.66},
@@ -97,12 +101,10 @@ end
 local function playerHasTool(p)
     local char = p.Character
     local backpack = p:FindFirstChild("Backpack")
-    
     if char then
         local toolInHand = char:FindFirstChildOfClass("Tool")
         if toolInHand and (toolInHand:FindFirstChild("Handle") or toolInHand:FindFirstChildWhichIsA("BasePart")) then return true end
     end
-    
     if backpack then
         for _, item in ipairs(backpack:GetChildren()) do
             if item:IsA("Tool") and (item:FindFirstChild("Handle") or item:FindFirstChildWhichIsA("BasePart")) then return true end
@@ -167,7 +169,6 @@ local function forceEquip()
 end
 
 local function startFarm()
-    -- 🔥 CANDADO: Si ya está iniciando, no hacer nada
     if isStarting then return end
     isStarting = true
 
@@ -211,10 +212,8 @@ local function startFarm()
         end
     end
     
-    -- 🔥 ESPERAR ANIMACIÓN Y ENTREGA DE ARMA (6 Segundos)
     task.wait(6) 
 
-    -- 🔥 BUCLE DE EQUIPAMIENTO SEGURO (Hasta 10 segundos esperando el arma)
     local equipped = false
     for i = 1, 10 do
         if not Config.Enabled then isStarting = false return end
@@ -225,15 +224,13 @@ local function startFarm()
         task.wait(1)
     end
 
-    -- 🔥 SI NO HAY ARMA, CANCELAMOS PERO LIBERAMOS EL CANDADO
     if not equipped then
         warn("[Farm] El juego no dio el arma. Esperando reinicio...")
         isStarting = false
-        task.wait(3) -- Esperar antes de que el bucle principal lo vuelva a intentar
+        task.wait(3) 
         return
     end
 
-    -- 🔥 ESPERAR 5 SEGUNDOS EXTRA
     task.wait(5)
 
     if not Config.Enabled then isStarting = false return end
@@ -277,11 +274,7 @@ local function startFarm()
             task.wait(0.1)
             
             if not hasWeaponEquipped() then
-                bodyPos.Position = root.Position
-                hum.PlatformStand = false 
-                forceEquip() 
-                task.wait(1) 
-                hum.PlatformStand = true 
+                forceEquip()
             end
 
             if currentTarget then
@@ -295,6 +288,7 @@ local function startFarm()
 
             if not currentTarget then currentTarget = getClosestPlayer() end
 
+            -- 🔥 LÓGICA DE MOVIMIENTO (Enemigo o Centro)
             if currentTarget and currentTarget.Character then
                 local targetRoot = currentTarget.Character:FindFirstChild("HumanoidRootPart")
                 if targetRoot then
@@ -302,7 +296,9 @@ local function startFarm()
                     bodyPos.Position = bodyPos.Position:Lerp(targetPos, 0.2) 
                 end
             else
-                bodyPos.Position = root.Position
+                -- Si no hay nadie, volar al centro de la arena
+                local idlePos = ARENA_CENTER + Vector3.new(0, Config.FollowDistance, 0)
+                bodyPos.Position = bodyPos.Position:Lerp(idlePos, 0.1) 
             end
         end
     end)
@@ -321,7 +317,6 @@ local function startFarm()
         end
     end)
     
-    -- 🔥 LIBERAR CANDADO AL TERMINAR
     isStarting = false
 end
 
@@ -349,21 +344,28 @@ local function stopFarm()
     isStarting = false
 end
 
+LocalPlayer.CharacterRemoving:Connect(function()
+    if Config.Enabled then
+        isStarting = false
+        if bodyPos then bodyPos:Destroy(); bodyPos = nil end
+        if FarmPanel then FarmPanel:Destroy(); FarmPanel = nil end
+        if env.BF_ATTACKALL_CONFIG then env.BF_ATTACKALL_CONFIG.Enabled = false end
+        disableNoclip()
+    end
+end)
+
 LocalPlayer.CharacterAdded:Connect(function()
     if Config.Enabled then
-        if FarmPanel then FarmPanel:Destroy(); FarmPanel = nil end
-        isStarting = false -- 🔥 IMPORTANTE: Liberar candado al morir
+        isStarting = false
         task.wait(3) 
         if Config.Enabled then startFarm() end
     end
 end)
 
--- 🔥 BUCLE PRINCIPAL CON PROTECCIÓN ANTI-LOOP
 task.spawn(function()
     local lastState = false
     while task.wait(0.5) do
         if Config.Enabled then
-            -- 🔥 Solo inicia si NO está en proceso de inicio (isStarting)
             if not FarmPanel and LocalPlayer.Character and not isStarting then
                 startFarm()
             end
