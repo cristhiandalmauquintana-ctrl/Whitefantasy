@@ -1,13 +1,13 @@
---// DeepBlueScripts - Kaiten Farmer (Diamonds & Souls) - Elemental Magic Arena
---// Módulo aparte. Requiere tener el elemento "energy".
+--// DeepBlueScripts - Kaiten Farmer (Diamonds & Souls) - Full Automation
+--// Elemental Magic Arena | Carga AttackAll + HitboxExpander del repo
 
-print("[Kaiten] 1. Iniciando script...")
+print("[Kaiten] 1. Iniciando...")
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
-local VirtualInputManager = game:GetService("VirtualInputManager")
 local LocalPlayer = Players.LocalPlayer
+local env = (getgenv and getgenv()) or _G
 
 local GITHUB_USER = "cristhiandalmauquintana-ctrl"
 local GITHUB_REPO = "Whitefantasy"
@@ -32,57 +32,83 @@ print("[Kaiten] 4. Ventana creada.")
 
 local TabDiamonds = Window:CreateTab("DIAMONDS/SOULS")
 local TabDuels = Window:CreateTab("DUELS")
-print("[Kaiten] 5. Pestañas creadas.")
+
+print("[Kaiten] 5. Descargando módulos del Hub...")
+local folder = "ElementalMagicArena/"
+local function downloadModule(name, key)
+    local url = ROOT .. folder .. name .. "?v=" .. os.time()
+    local ok, res = pcall(game.HttpGet, game, url)
+    if ok and type(res) == "string" and #res > 10 and res:sub(1,3) ~= "404" then
+        local fn = loadstring(res)
+        if fn then pcall(fn) end
+    end
+    task.wait(0.1)
+    return env[key] or _G[key]
+end
+
+local AttackAllC = downloadModule("AttackAll.lua", "BF_ATTACKALL_CONFIG")
+local HitboxExpanderC = downloadModule("HitboxExpander.lua", "BF_HITBOX_CONFIG")
+print("[Kaiten] 6. Módulos: AttackAll="..tostring(AttackAllC ~= nil).." Hitbox="..tostring(HitboxExpanderC ~= nil))
 
 local Config = {
     FarmEnabled = false,
-    UseNoclip = true,
+    SelectedElement = "energy",
     AttackDistance = 20,
-    AttackInterval = 0.25,
+    HitboxSize = 35,
     FollowDistance = 12,
     MaxTargetDistance = 2000,
-    CollectRadius = 500,
+    CollectRadius = 1500,
+    SoulRadius = 3000,
     AutoSpinSouls = false,
-    AutoRespawn = true
+    AutoRespawn = true,
+    UseNoclip = true,
+    UseHitboxExpander = true
 }
 
-local isStarting = false
+local ElementData = {
+    ["energy"] = {Y=-14.51,X=816.06,Z=37.42},
+    ["luz"] = {Y=-14.51,X=815.31,Z=16.66},
+    ["fuego"] = {Y=-14.15,X=816.63,Z=-120.46},
+    ["agua"] = {Y=-14.13,X=815.78,Z=-101.62},
+    ["hielo"] = {Y=-14.15,X=816.05,Z=-41.79},
+    ["tierra"] = {Y=-14.15,X=817.53,Z=-81.78},
+    ["aire"] = {Y=-14.15,X=814.21,Z=-61.69},
+    ["oscuridad"] = {Y=-14.51,X=815.89,Z=78.65},
+    ["lava"] = {Y=-14.51,X=816.40,Z=-2.52},
+    ["veneno"] = {Y=-14.51,X=815.04,Z=118.56},
+    ["hierro"] = {Y=-14.51,X=816.46,Z=138.25},
+    ["espiritu"] = {Y=-14.51,X=816.12,Z=177.92},
+}
+
 local bodyPos = nil
 local noclipCon = nil
-local attackLoopRunning = false
-local collectLoopRunning = false
 local currentTarget = nil
 local collected = 0
 local spinLoopRunning = false
-local originalData = {}
+local isSetupRunning = false
 
 local function getChar()
     local char = LocalPlayer.Character
     if not char then return nil end
     local root = char:FindFirstChild("HumanoidRootPart")
     local hum = char:FindFirstChildOfClass("Humanoid")
-    if root and hum and hum.Health > 0 then
-        return char, root, hum
-    end
-    return nil
+    if root and hum and hum.Health > 0 then return char, root, hum end
 end
 
 local function hasEnergyElement()
     local char = LocalPlayer.Character
     local backpack = LocalPlayer:FindFirstChild("Backpack")
-    local function checkContainer(container)
+    local function check(container)
         if not container then return false end
         for _, item in ipairs(container:GetDescendants()) do
             if item:IsA("Tool") then
                 local name = string.lower(item.Name)
-                if name:find("energy") or name:find("energia") then
-                    return true
-                end
+                if name:find("energy") or name:find("energia") then return true end
             end
         end
         return false
     end
-    return checkContainer(char) or checkContainer(backpack)
+    return check(char) or check(backpack)
 end
 
 local function getEnergyTool()
@@ -93,18 +119,22 @@ local function getEnergyTool()
         for _, item in ipairs(container:GetDescendants()) do
             if item:IsA("Tool") then
                 local name = string.lower(item.Name)
-                if name:find("energy") or name:find("energia") then
-                    return item
-                end
+                if name:find("energy") or name:find("energia") then return item end
             end
         end
     end
     return find(char) or find(backpack)
 end
 
-local function getHandle(tool)
-    if not tool or not tool:IsA("Tool") then return nil end
-    return tool:FindFirstChild("Handle") or tool:FindFirstChildWhichIsA("BasePart")
+local function equipEnergy()
+    local char, root, hum = getChar()
+    if not char or not hum then return false end
+    local tool = getEnergyTool()
+    if not tool then return false end
+    if char:FindFirstChildOfClass("Tool") == tool then return true end
+    pcall(function() hum:EquipTool(tool) end)
+    task.wait(0.3)
+    return char:FindFirstChildOfClass("Tool") == tool
 end
 
 local function enableNoclip()
@@ -123,10 +153,7 @@ local function enableNoclip()
 end
 
 local function disableNoclip()
-    if noclipCon then
-        noclipCon:Disconnect()
-        noclipCon = nil
-    end
+    if noclipCon then noclipCon:Disconnect() noclipCon = nil end
     local char = LocalPlayer.Character
     if char then
         for _, part in ipairs(char:GetDescendants()) do
@@ -137,23 +164,105 @@ local function disableNoclip()
     end
 end
 
+local function setupPhase()
+    if isSetupRunning then return false end
+    isSetupRunning = true
+    print("[Kaitun] Setup: iniciando")
+
+    local char, root, hum = getChar()
+    if not char or not root or not hum then isSetupRunning = false return false end
+
+    if hasEnergyElement() then
+        print("[Kaitun] Elemento energía ya en inventario, equipando...")
+        local ok = equipEnergy()
+        isSetupRunning = false
+        return ok
+    end
+
+    print("[Kaitun] TP a placa de energía...")
+    hum.PlatformStand = false
+    hum.Sit = false
+    root.Anchored = false
+
+    local data = ElementData[Config.SelectedElement] or ElementData["energy"]
+    local PLATE_POS = Vector3.new(data.X, data.Y + 10, data.Z)
+
+    char:PivotTo(CFrame.new(PLATE_POS))
+    task.wait(1.5)
+
+    print("[Kaitun] Buscando teleporter...")
+    local tpsFolder = Workspace:FindFirstChild("TPS")
+    if tpsFolder then
+        local closestTele = nil
+        local shortestDist = math.huge
+        for _, obj in ipairs(tpsFolder:GetDescendants()) do
+            if obj:IsA("BasePart") and string.lower(obj.Name) == "teleporter" then
+                local dist = (obj.Position - Vector3.new(data.X, data.Y, data.Z)).Magnitude
+                if dist < shortestDist then shortestDist = dist; closestTele = obj end
+            end
+        end
+        if closestTele then
+            print("[Kaitun] Teleporter encontrado, activando...")
+            pcall(function()
+                firetouchinterest(root, closestTele, 0)
+                task.wait(0.2)
+                firetouchinterest(root, closestTele, 1)
+            end)
+        else
+            print("[Kaitun] Teleporter NO encontrado")
+        end
+    end
+
+    print("[Kaitun] Esperando animación (6s)...")
+    task.wait(6)
+
+    print("[Kaitun] Esperando elemento energía...")
+    local equipped = false
+    for i = 1, 15 do
+        if not Config.FarmEnabled then isSetupRunning = false return false end
+        if hasEnergyElement() then
+            equipped = equipEnergy()
+            if equipped then
+                print("[Kaitun] ¡Elemento equipado!")
+                break
+            end
+        end
+        task.wait(1)
+    end
+
+    if equipped then task.wait(5) end
+    isSetupRunning = false
+    return equipped
+end
+
 local function getClosestPlayer()
     local _, myRoot, _ = getChar()
     if not myRoot then return nil, nil, nil end
     local closest, closestRoot, closestHum = nil, nil, nil
     local shortest = Config.MaxTargetDistance
     local myPos = myRoot.Position
+
     for _, plr in ipairs(Players:GetPlayers()) do
         if plr ~= LocalPlayer and plr.Character then
             local root = plr.Character:FindFirstChild("HumanoidRootPart")
             local hum = plr.Character:FindFirstChildOfClass("Humanoid")
             if root and hum and hum.Health > 0 then
-                local dist = (root.Position - myPos).Magnitude
-                if dist < shortest then
-                    shortest = dist
-                    closest = plr
-                    closestRoot = root
-                    closestHum = hum
+                local hasTool = false
+                if plr.Character:FindFirstChildOfClass("Tool") then
+                    hasTool = true
+                elseif plr:FindFirstChild("Backpack") then
+                    for _, item in ipairs(plr.Backpack:GetChildren()) do
+                        if item:IsA("Tool") then hasTool = true break end
+                    end
+                end
+                if hasTool then
+                    local dist = (root.Position - myPos).Magnitude
+                    if dist < shortest then
+                        shortest = dist
+                        closest = plr
+                        closestRoot = root
+                        closestHum = hum
+                    end
                 end
             end
         end
@@ -161,79 +270,8 @@ local function getClosestPlayer()
     return closest, closestRoot, closestHum
 end
 
-local function expandSword(tool)
-    local handle = getHandle(tool)
-    if not handle then return end
-    if not originalData[handle] then
-        originalData[handle] = {
-            Size = handle.Size,
-            Transparency = handle.Transparency,
-            CanCollide = handle.CanCollide,
-            Massless = handle.Massless,
-            CanTouch = handle.CanTouch,
-            CanQuery = handle.CanQuery
-        }
-    end
-    handle.Size = Vector3.new(Config.AttackDistance, Config.AttackDistance, Config.AttackDistance)
-    handle.Transparency = 1
-    handle.CanCollide = false
-    handle.Massless = true
-    handle.CanTouch = true
-    handle.CanQuery = false
-end
-
-local function restoreSword(tool)
-    local handle = getHandle(tool)
-    if not handle or not originalData[handle] then return end
-    local data = originalData[handle]
-    handle.Size = data.Size
-    handle.Transparency = data.Transparency
-    handle.CanCollide = data.CanCollide
-    handle.Massless = data.Massless
-    handle.CanTouch = data.CanTouch
-    handle.CanQuery = data.CanQuery
-    originalData[handle] = nil
-end
-
-local function restoreAllSwords()
-    for handle, _ in pairs(originalData) do
-        if handle and handle.Parent then
-            local tool = handle:FindFirstAncestorOfClass("Tool")
-            if tool then restoreSword(tool) end
-        end
-    end
-    originalData = {}
-end
-
-local function startAttackLoop()
-    if attackLoopRunning then return end
-    attackLoopRunning = true
-    task.spawn(function()
-        while attackLoopRunning and Config.FarmEnabled do
-            task.wait(Config.AttackInterval)
-            if not Config.FarmEnabled then break end
-            local char, root, hum = getChar()
-            if char and root then
-                local tool = char:FindFirstChildOfClass("Tool")
-                if tool then
-                    expandSword(tool)
-                    task.wait(Config.AttackInterval)
-                    restoreSword(tool)
-                end
-            end
-        end
-        attackLoopRunning = false
-        restoreAllSwords()
-    end)
-end
-
-local function stopAttackLoop()
-    attackLoopRunning = false
-    restoreAllSwords()
-end
-
-local DIAMOND_NAMES = { "diamond", "big diamond", "mini diamond", "gem" }
-local SOUL_NAMES = { "soul", "alma" }
+local DIAMOND_NAMES = {"diamond", "big diamond", "mini diamond", "gem"}
+local SOUL_NAMES = {"soul", "alma"}
 
 local function isDiamondObj(obj)
     if not obj or not obj.Parent then return false end
@@ -244,7 +282,6 @@ local function isDiamondObj(obj)
     for _, dName in ipairs(DIAMOND_NAMES) do
         if name:find(dName) then return true end
     end
-    return false
 end
 
 local function isSoulPrompt(obj)
@@ -254,11 +291,37 @@ local function isSoulPrompt(obj)
     for _, sName in ipairs(SOUL_NAMES) do
         if name:find(sName) then return true end
     end
-    return false
+end
+
+local function findSoulPrompt()
+    local _, root, _ = getChar()
+    if not root then return nil, nil end
+    local myPos = root.Position
+    local closest, closestPos = nil, nil
+    local shortest = Config.SoulRadius
+
+    for _, obj in ipairs(Workspace:GetDescendants()) do
+        if isSoulPrompt(obj) then
+            local parent = obj.Parent
+            local pos
+            if parent:IsA("BasePart") then pos = parent.Position
+            elseif parent:IsA("Model") and parent.PrimaryPart then pos = parent.PrimaryPart.Position
+            end
+            if pos then
+                local dist = (pos - myPos).Magnitude
+                if dist < shortest then
+                    shortest = dist
+                    closest = obj
+                    closestPos = pos
+                end
+            end
+        end
+    end
+    return closest, closestPos
 end
 
 local function collectDrops()
-    local char, root, hum = getChar()
+    local _, root, _ = getChar()
     if not root then return end
     local myPos = root.Position
     local radius = Config.CollectRadius
@@ -277,80 +340,7 @@ local function collectDrops()
         end
     end
 
-    for _, obj in ipairs(Workspace:GetDescendants()) do
-        if isSoulPrompt(obj) then
-            local parent = obj.Parent
-            local pos = parent
-            if parent:IsA("BasePart") then
-                pos = parent.Position
-            elseif parent:IsA("Model") and parent.PrimaryPart then
-                pos = parent.PrimaryPart.Position
-            else
-                pos = nil
-            end
-            if pos and (pos - myPos).Magnitude <= radius then
-                pcall(function() fireproximityprompt(obj) end)
-                collectedThisTick = collectedThisTick + 1
-            end
-        end
-    end
-
-    if collectedThisTick > 0 then
-        collected = collected + collectedThisTick
-    end
-end
-
-local function startCollectLoop()
-    if collectLoopRunning then return end
-    collectLoopRunning = true
-    task.spawn(function()
-        while collectLoopRunning and Config.FarmEnabled do
-            task.wait(0.25)
-            if not Config.FarmEnabled then break end
-            pcall(collectDrops)
-        end
-        collectLoopRunning = false
-    end)
-end
-
-local function stopCollectLoop()
-    collectLoopRunning = false
-end
-
-local function tryAutoSpinSouls()
-    local remote = nil
-    for _, obj in ipairs(game:GetDescendants()) do
-        if (obj:IsA("RemoteEvent") or obj:IsA("RemoteFunction")) and obj.Name == "RequestSpin" then
-            remote = obj
-            break
-        end
-    end
-    if remote then
-        pcall(function()
-            if remote:IsA("RemoteEvent") then
-                remote:FireServer()
-            else
-                remote:InvokeServer()
-            end
-        end)
-    end
-end
-
-local function startSpinLoop()
-    if spinLoopRunning then return end
-    spinLoopRunning = true
-    task.spawn(function()
-        while spinLoopRunning and Config.AutoSpinSouls do
-            task.wait(3)
-            if not Config.AutoSpinSouls then break end
-            pcall(tryAutoSpinSouls)
-        end
-        spinLoopRunning = false
-    end)
-end
-
-local function stopSpinLoop()
-    spinLoopRunning = false
+    if collectedThisTick > 0 then collected = collected + collectedThisTick end
 end
 
 local function ensureBodyPos(root)
@@ -373,107 +363,171 @@ local function stopMove()
     if hum then hum.PlatformStand = false end
 end
 
-local function startFarm()
-    if isStarting then return end
-    if not hasEnergyElement() then
-        Window:Notify({Title = "Elemento faltante", Content = "Necesitas tener el elemento Energía para usar este farm.", Type = "error", Duration = 5})
-        return
+local function tryAutoSpinSouls()
+    for _, obj in ipairs(game:GetDescendants()) do
+        if (obj:IsA("RemoteEvent") or obj:IsA("RemoteFunction")) and obj.Name == "RequestSpin" then
+            pcall(function()
+                if obj:IsA("RemoteEvent") then obj:FireServer()
+                else obj:InvokeServer() end
+            end)
+            return
+        end
     end
-    isStarting = true
+end
+
+local function startSpinLoop()
+    if spinLoopRunning then return end
+    spinLoopRunning = true
+    task.spawn(function()
+        while spinLoopRunning and Config.AutoSpinSouls do
+            task.wait(3)
+            if not Config.AutoSpinSouls then break end
+            pcall(tryAutoSpinSouls)
+        end
+        spinLoopRunning = false
+    end)
+end
+
+local function stopSpinLoop() spinLoopRunning = false end
+
+local function startFarm()
+    if Config.FarmEnabled then return end
     Config.FarmEnabled = true
+    print("[Kaitun] Farm activado")
+
+    if AttackAllC then
+        AttackAllC.Size = Config.AttackDistance
+        AttackAllC.Enabled = true
+        print("[Kaitun] AttackAll activado (Size="..Config.AttackDistance..")")
+    end
+    if HitboxExpanderC and Config.UseHitboxExpander then
+        HitboxExpanderC.Size = Config.HitboxSize
+        HitboxExpanderC.Enabled = true
+        print("[Kaitun] HitboxExpander activado (Size="..Config.HitboxSize..")")
+    end
+
     enableNoclip()
-    startAttackLoop()
-    startCollectLoop()
     if Config.AutoSpinSouls then startSpinLoop() end
 
     task.spawn(function()
+        local ok = setupPhase()
+        if not ok then
+            Window:Notify({Title = "Setup falló", Content = "No se pudo obtener el elemento energía.", Type = "error", Duration = 6})
+            Config.FarmEnabled = false
+            return
+        end
+
+        print("[Kaitun] Setup completado, iniciando farm loop...")
+
         while Config.FarmEnabled do
             task.wait(0.15)
             local char, root, hum = getChar()
             if not char or not root or not hum then
                 task.wait(0.5)
             else
-                local currentTool = char:FindFirstChildOfClass("Tool")
-                local energyTool = getEnergyTool()
-                if not currentTool and energyTool then
-                    hum:EquipTool(energyTool)
-                end
+                if not char:FindFirstChildOfClass("Tool") then equipEnergy() end
 
-                local target, targetRoot, targetHum = getClosestPlayer()
-                if target and targetRoot and targetHum then
-                    currentTarget = target
+                local soulPrompt, soulPos = findSoulPrompt()
+                if soulPrompt and soulPos then
                     hum.PlatformStand = true
                     local bp = ensureBodyPos(root)
-                    local desired = targetRoot.Position + Vector3.new(0, Config.FollowDistance, 0)
-                    bp.Position = bp.Position:Lerp(desired, 0.2)
+                    bp.Position = bp.Position:Lerp(soulPos + Vector3.new(0, 3, 0), 0.3)
+                    if (soulPos - root.Position).Magnitude < 12 then
+                        pcall(function() fireproximityprompt(soulPrompt) end)
+                    end
                 else
-                    currentTarget = nil
-                    if bodyPos then bodyPos.Position = root.Position end
+                    local target, targetRoot, targetHum = getClosestPlayer()
+                    if target and targetRoot and targetHum then
+                        currentTarget = target
+                        hum.PlatformStand = true
+                        local bp = ensureBodyPos(root)
+                        local desired = targetRoot.Position + Vector3.new(0, Config.FollowDistance, 0)
+                        bp.Position = bp.Position:Lerp(desired, 0.2)
+                    else
+                        currentTarget = nil
+                        if bodyPos then bodyPos.Position = root.Position end
+                    end
                 end
+
+                pcall(collectDrops)
             end
         end
     end)
-
-    isStarting = false
 end
 
 local function stopFarm()
     Config.FarmEnabled = false
-    stopAttackLoop()
-    stopCollectLoop()
+    if AttackAllC then AttackAllC.Enabled = false end
+    if HitboxExpanderC then HitboxExpanderC.Enabled = false end
     stopSpinLoop()
     stopMove()
     disableNoclip()
-    restoreAllSwords()
-    isStarting = false
 end
 
 LocalPlayer.CharacterAdded:Connect(function(char)
     bodyPos = nil
-    originalData = {}
     if Config.FarmEnabled and Config.AutoRespawn then
         task.wait(3)
-        if Config.FarmEnabled and hasEnergyElement() then
-            enableNoclip()
+        if Config.FarmEnabled then
+            print("[Kaitun] Respawn detectado, re-haciendo setup...")
+            task.spawn(function()
+                local ok = setupPhase()
+                if not ok then
+                    Window:Notify({Title = "Respawn Setup falló", Content = "No se pudo re-obtener el elemento.", Type = "warning", Duration = 4})
+                end
+            end)
         end
     end
 end)
 
-LocalPlayer.CharacterRemoving:Connect(function()
-    stopMove()
-    stopAttackLoop()
-    restoreAllSwords()
-end)
+LocalPlayer.CharacterRemoving:Connect(function() stopMove() end)
 
 TabDiamonds:AddSection("KAITEN - FARM DIAMANTES/SOULS")
-TabDiamonds:AddInfo("Requiere tener el elemento Energía. Mata jugadores para soltar diamantes, los recoge y va por souls al instante. Auto-respawn incluido.", "info")
+TabDiamonds:AddInfo("Automatización completa overnight. Requiere elemento Energía. Usa AttackAll + HitboxExpander del Hub. Si mueres, re-hace setup.", "info")
 
-TabDiamonds:AddToggle("Activar Farm (Kaiten)", false, function(state)
+TabDiamonds:AddToggle("Activar Kaitun", false, function(state)
     if state then startFarm() else stopFarm() end
 end)
 
 TabDiamonds:AddButton("VERIFICAR ELEMENTO ENERGÍA", function()
     if hasEnergyElement() then
-        Window:Notify({Title = "Energía", Content = "Elemento Energía detectado.", Type = "success", Duration = 3})
+        Window:Notify({Title = "Energía", Content = "Elemento detectado.", Type = "success", Duration = 3})
     else
-        Window:Notify({Title = "Energía", Content = "No se detectó el elemento Energía. Necesario para el farm.", Type = "error", Duration = 4})
+        Window:Notify({Title = "Energía", Content = "No tienes el elemento Energía.", Type = "error", Duration = 4})
     end
 end)
 
+TabDiamonds:AddButton("SETUP MANUAL (TP a placa)", function()
+    task.spawn(function()
+        local ok = setupPhase()
+        Window:Notify({Title = "Setup", Content = ok and "Éxito" or "Falló", Type = ok and "success" or "error", Duration = 3})
+    end)
+end)
+
 TabDiamonds:AddSection("AJUSTES")
-TabDiamonds:AddSlider("Distancia de ataque (studs)", 10, 50, 20, function(val) Config.AttackDistance = val end, 1)
-TabDiamonds:AddSlider("Intervalo de ataque (s)", 0.1, 1.0, 0.25, function(val) Config.AttackInterval = val end, 0.05)
+TabDiamonds:AddSlider("Distancia AttackAll", 10, 50, 20, function(val)
+    Config.AttackDistance = val
+    if AttackAllC then AttackAllC.Size = val end
+end, 1)
+TabDiamonds:AddSlider("Hitbox Size", 10, 100, 35, function(val)
+    Config.HitboxSize = val
+    if HitboxExpanderC then HitboxExpanderC.Size = val end
+end, 1)
 TabDiamonds:AddSlider("Distancia al enemigo", 5, 30, 12, function(val) Config.FollowDistance = val end, 1)
-TabDiamonds:AddSlider("Distancia de recogida", 50, 1500, 500, function(val) Config.CollectRadius = val end, 50)
+TabDiamonds:AddSlider("Radio de recolección", 100, 3000, 1500, function(val) Config.CollectRadius = val end, 100)
+TabDiamonds:AddSlider("Radio de búsqueda souls", 100, 5000, 3000, function(val) Config.SoulRadius = val end, 100)
 TabDiamonds:AddToggle("Noclip", true, function(state) Config.UseNoclip = state end)
 TabDiamonds:AddToggle("Auto-respawn", true, function(state) Config.AutoRespawn = state end)
+TabDiamonds:AddToggle("Hitbox Expander", true, function(state)
+    Config.UseHitboxExpander = state
+    if HitboxExpanderC then HitboxExpanderC.Enabled = state and Config.FarmEnabled end
+end)
 TabDiamonds:AddToggle("Auto Spin Souls", false, function(state)
     Config.AutoSpinSouls = state
     if state and Config.FarmEnabled then startSpinLoop() else stopSpinLoop() end
 end)
 
 TabDiamonds:AddSection("ESTADÍSTICAS")
--- Usamos AddLabel con pcall para compatibilidad entre versiones de design.lua
 local statsLabel
 pcall(function()
     statsLabel = TabDiamonds:AddLabel("Recolectado: 0")
@@ -488,6 +542,6 @@ task.spawn(function()
 end)
 
 TabDuels:AddSection("DUELS VICTORY")
-TabDuels:AddInfo("Próximamente en la siguiente iteración del módulo.", "info")
+TabDuels:AddInfo("Próximamente en la siguiente iteración.", "info")
 
 print("[DeepBlueScripts] Kaiten Farmer (Diamonds/Souls) cargado correctamente.")
