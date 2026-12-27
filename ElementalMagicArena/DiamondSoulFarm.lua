@@ -1,4 +1,4 @@
---// DeepBlueScripts - Kaiten Farmer (Diamonds & Souls) - Full Automation
+--// DeepBlueScripts - Kaiten Farmer (Diamonds & Souls) - Fast Automation
 --// Elemental Magic Arena | Carga AttackAll + HitboxExpander del repo
 
 print("[Kaiten] 1. Iniciando...")
@@ -54,15 +54,18 @@ local Config = {
     FarmEnabled = false,
     SelectedElement = "energy",
     AttackDistance = 20,
+    AttackInterval = 0.15,
     HitboxSize = 35,
-    FollowDistance = 12,
+    FollowDistance = 10,
     MaxTargetDistance = 2000,
     CollectRadius = 1500,
     SoulRadius = 3000,
     AutoSpinSouls = false,
     AutoRespawn = true,
     UseNoclip = true,
-    UseHitboxExpander = true
+    UseHitboxExpander = true,
+    LerpEnemy = 0.5,
+    LerpSoul = 0.6
 }
 
 local ElementData = {
@@ -133,7 +136,7 @@ local function equipEnergy()
     if not tool then return false end
     if char:FindFirstChildOfClass("Tool") == tool then return true end
     pcall(function() hum:EquipTool(tool) end)
-    task.wait(0.3)
+    task.wait(0.15)
     return char:FindFirstChildOfClass("Tool") == tool
 end
 
@@ -164,16 +167,19 @@ local function disableNoclip()
     end
 end
 
+-- ==========================================
+-- SETUP RÁPIDO
+-- ==========================================
 local function setupPhase()
     if isSetupRunning then return false end
     isSetupRunning = true
-    print("[Kaitun] Setup: iniciando")
+    print("[Kaitun] Setup rápido: iniciando")
 
     local char, root, hum = getChar()
     if not char or not root or not hum then isSetupRunning = false return false end
 
     if hasEnergyElement() then
-        print("[Kaitun] Elemento energía ya en inventario, equipando...")
+        print("[Kaitun] Elemento ya en inventario, equipando...")
         local ok = equipEnergy()
         isSetupRunning = false
         return ok
@@ -188,9 +194,9 @@ local function setupPhase()
     local PLATE_POS = Vector3.new(data.X, data.Y + 10, data.Z)
 
     char:PivotTo(CFrame.new(PLATE_POS))
-    task.wait(1.5)
+    task.wait(0.5)
 
-    print("[Kaitun] Buscando teleporter...")
+    print("[Kaitun] Activando teleporter...")
     local tpsFolder = Workspace:FindFirstChild("TPS")
     if tpsFolder then
         local closestTele = nil
@@ -202,35 +208,32 @@ local function setupPhase()
             end
         end
         if closestTele then
-            print("[Kaitun] Teleporter encontrado, activando...")
             pcall(function()
                 firetouchinterest(root, closestTele, 0)
-                task.wait(0.2)
+                task.wait(0.1)
                 firetouchinterest(root, closestTele, 1)
             end)
-        else
-            print("[Kaitun] Teleporter NO encontrado")
         end
     end
 
-    print("[Kaitun] Esperando animación (6s)...")
-    task.wait(6)
+    print("[Kaitun] Esperando animación (3.5s)...")
+    task.wait(3.5)
 
     print("[Kaitun] Esperando elemento energía...")
     local equipped = false
-    for i = 1, 15 do
+    for i = 1, 20 do
         if not Config.FarmEnabled then isSetupRunning = false return false end
         if hasEnergyElement() then
             equipped = equipEnergy()
             if equipped then
-                print("[Kaitun] ¡Elemento equipado!")
+                print("[Kaitun] ¡Elemento equipado en iteración "..i.."!")
                 break
             end
         end
-        task.wait(1)
+        task.wait(0.3)
     end
 
-    if equipped then task.wait(5) end
+    if equipped then task.wait(1.5) end
     isSetupRunning = false
     return equipped
 end
@@ -332,7 +335,7 @@ local function collectDrops()
             if (obj.Position - myPos).Magnitude <= radius then
                 pcall(function()
                     firetouchinterest(root, obj, 0)
-                    task.wait(0.01)
+                    task.wait(0.005)
                     firetouchinterest(root, obj, 1)
                 end)
                 collectedThisTick = collectedThisTick + 1
@@ -349,8 +352,8 @@ local function ensureBodyPos(root)
     local bp = Instance.new("BodyPosition")
     bp.Name = "KaitenBP"
     bp.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
-    bp.P = 50000
-    bp.D = 2000
+    bp.P = 100000
+    bp.D = 3000
     bp.Position = root.Position
     bp.Parent = root
     bodyPos = bp
@@ -398,12 +401,10 @@ local function startFarm()
     if AttackAllC then
         AttackAllC.Size = Config.AttackDistance
         AttackAllC.Enabled = true
-        print("[Kaitun] AttackAll activado (Size="..Config.AttackDistance..")")
     end
     if HitboxExpanderC and Config.UseHitboxExpander then
         HitboxExpanderC.Size = Config.HitboxSize
         HitboxExpanderC.Enabled = true
-        print("[Kaitun] HitboxExpander activado (Size="..Config.HitboxSize..")")
     end
 
     enableNoclip()
@@ -417,13 +418,15 @@ local function startFarm()
             return
         end
 
-        print("[Kaitun] Setup completado, iniciando farm loop...")
+        print("[Kaitun] Setup completado, iniciando farm loop rápido...")
+
+        local collectCounter = 0
 
         while Config.FarmEnabled do
-            task.wait(0.15)
+            task.wait(0.05)
             local char, root, hum = getChar()
             if not char or not root or not hum then
-                task.wait(0.5)
+                task.wait(0.3)
             else
                 if not char:FindFirstChildOfClass("Tool") then equipEnergy() end
 
@@ -431,7 +434,7 @@ local function startFarm()
                 if soulPrompt and soulPos then
                     hum.PlatformStand = true
                     local bp = ensureBodyPos(root)
-                    bp.Position = bp.Position:Lerp(soulPos + Vector3.new(0, 3, 0), 0.3)
+                    bp.Position = bp.Position:Lerp(soulPos + Vector3.new(0, 3, 0), Config.LerpSoul)
                     if (soulPos - root.Position).Magnitude < 12 then
                         pcall(function() fireproximityprompt(soulPrompt) end)
                     end
@@ -442,14 +445,19 @@ local function startFarm()
                         hum.PlatformStand = true
                         local bp = ensureBodyPos(root)
                         local desired = targetRoot.Position + Vector3.new(0, Config.FollowDistance, 0)
-                        bp.Position = bp.Position:Lerp(desired, 0.2)
+                        bp.Position = bp.Position:Lerp(desired, Config.LerpEnemy)
                     else
                         currentTarget = nil
                         if bodyPos then bodyPos.Position = root.Position end
                     end
                 end
 
-                pcall(collectDrops)
+                -- Recolectar cada 6 iteraciones (~0.3s) para no laggear
+                collectCounter = collectCounter + 1
+                if collectCounter >= 6 then
+                    collectCounter = 0
+                    pcall(collectDrops)
+                end
             end
         end
     end)
@@ -467,7 +475,7 @@ end
 LocalPlayer.CharacterAdded:Connect(function(char)
     bodyPos = nil
     if Config.FarmEnabled and Config.AutoRespawn then
-        task.wait(3)
+        task.wait(1.5)
         if Config.FarmEnabled then
             print("[Kaitun] Respawn detectado, re-haciendo setup...")
             task.spawn(function()
@@ -504,16 +512,19 @@ TabDiamonds:AddButton("SETUP MANUAL (TP a placa)", function()
     end)
 end)
 
-TabDiamonds:AddSection("AJUSTES")
+TabDiamonds:AddSection("AJUSTES DE VELOCIDAD")
 TabDiamonds:AddSlider("Distancia AttackAll", 10, 50, 20, function(val)
     Config.AttackDistance = val
     if AttackAllC then AttackAllC.Size = val end
 end, 1)
+TabDiamonds:AddSlider("Intervalo de ataque (s)", 0.05, 0.5, 0.15, function(val) Config.AttackInterval = val end, 0.05)
 TabDiamonds:AddSlider("Hitbox Size", 10, 100, 35, function(val)
     Config.HitboxSize = val
     if HitboxExpanderC then HitboxExpanderC.Size = val end
 end, 1)
-TabDiamonds:AddSlider("Distancia al enemigo", 5, 30, 12, function(val) Config.FollowDistance = val end, 1)
+TabDiamonds:AddSlider("Distancia al enemigo", 5, 30, 10, function(val) Config.FollowDistance = val end, 1)
+TabDiamonds:AddSlider("Velocidad hacia enemigo (Lerp)", 0.1, 1.0, 0.5, function(val) Config.LerpEnemy = val end, 0.05)
+TabDiamonds:AddSlider("Velocidad hacia soul (Lerp)", 0.1, 1.0, 0.6, function(val) Config.LerpSoul = val end, 0.05)
 TabDiamonds:AddSlider("Radio de recolección", 100, 3000, 1500, function(val) Config.CollectRadius = val end, 100)
 TabDiamonds:AddSlider("Radio de búsqueda souls", 100, 5000, 3000, function(val) Config.SoulRadius = val end, 100)
 TabDiamonds:AddToggle("Noclip", true, function(state) Config.UseNoclip = state end)
@@ -544,4 +555,4 @@ end)
 TabDuels:AddSection("DUELS VICTORY")
 TabDuels:AddInfo("Próximamente en la siguiente iteración.", "info")
 
-print("[DeepBlueScripts] Kaiten Farmer (Diamonds/Souls) cargado correctamente.")
+print("[DeepBlueScripts] Kaiten Farmer (Diamonds/Souls) - Fast Mode cargado.")
