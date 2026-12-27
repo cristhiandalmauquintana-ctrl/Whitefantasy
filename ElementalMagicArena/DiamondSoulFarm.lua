@@ -1,6 +1,7 @@
 --// DeepBlueScripts - Kaiten Farmer (Diamonds & Souls) - Elemental Magic Arena
 --// Módulo aparte. Requiere tener el elemento "energy".
---// Optimizado para Móvil (Delta, Fluxus, Xeno)
+
+print("[Kaiten] 1. Iniciando script...")
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -8,30 +9,31 @@ local Workspace = game:GetService("Workspace")
 local VirtualInputManager = game:GetService("VirtualInputManager")
 local LocalPlayer = Players.LocalPlayer
 
--- ==========================================
--- UI (Deep Blue Hub)
--- ==========================================
 local GITHUB_USER = "cristhiandalmauquintana-ctrl"
 local GITHUB_REPO = "Whitefantasy"
 local BRANCH = "main"
 local ROOT = "https://raw.githubusercontent.com/"..GITHUB_USER.."/"..GITHUB_REPO.."/"..BRANCH.."/"
 
+print("[Kaiten] 2. Descargando design.lua...")
 local UI_Library = loadstring(game:HttpGet(ROOT .. "design.lua?v=" .. os.time()))()
+print("[Kaiten] 3. UI Library cargada.")
 
 local Window = UI_Library.CreateWindow({
     Title = "KAITEN FARMER",
     Subtitle = "ELEMENTAL MAGIC ARENA",
     Theme = "crystal",
     Resizable = true,
+    Intro = false,
     ToggleKey = Enum.KeyCode.RightShift
 })
 
+if Window.WaitIntro then Window:WaitIntro() end
+print("[Kaiten] 4. Ventana creada.")
+
 local TabDiamonds = Window:CreateTab("DIAMONDS/SOULS")
 local TabDuels = Window:CreateTab("DUELS")
+print("[Kaiten] 5. Pestañas creadas.")
 
--- ==========================================
--- CONFIG
--- ==========================================
 local Config = {
     FarmEnabled = false,
     UseNoclip = true,
@@ -41,31 +43,19 @@ local Config = {
     MaxTargetDistance = 2000,
     CollectRadius = 500,
     AutoSpinSouls = false,
-    AutoRespawn = true,
-    DuelFarmEnabled = false
+    AutoRespawn = true
 }
 
--- ==========================================
--- ESTADO
--- ==========================================
 local isStarting = false
 local bodyPos = nil
 local noclipCon = nil
 local attackLoopRunning = false
 local collectLoopRunning = false
 local currentTarget = nil
-local lastAttack = 0
-local lastEquipCheck = 0
-local lastCollect = 0
-local kills = 0
 local collected = 0
 local spinLoopRunning = false
-
 local originalData = {}
 
--- ==========================================
--- UTILIDADES
--- ==========================================
 local function getChar()
     local char = LocalPlayer.Character
     if not char then return nil end
@@ -117,9 +107,6 @@ local function getHandle(tool)
     return tool:FindFirstChild("Handle") or tool:FindFirstChildWhichIsA("BasePart")
 end
 
--- ==========================================
--- NOCLIP
--- ==========================================
 local function enableNoclip()
     if noclipCon then return end
     noclipCon = RunService.Stepped:Connect(function()
@@ -150,9 +137,6 @@ local function disableNoclip()
     end
 end
 
--- ==========================================
--- BÚSQUEDA DE JUGADORES
--- ==========================================
 local function getClosestPlayer()
     local _, myRoot, _ = getChar()
     if not myRoot then return nil, nil, nil end
@@ -177,9 +161,6 @@ local function getClosestPlayer()
     return closest, closestRoot, closestHum
 end
 
--- ==========================================
--- ATTACKALL SIGILOSO
--- ==========================================
 local function expandSword(tool)
     local handle = getHandle(tool)
     if not handle then return end
@@ -224,9 +205,6 @@ local function restoreAllSwords()
     originalData = {}
 end
 
--- ==========================================
--- LOOP DE ATAQUE
--- ==========================================
 local function startAttackLoop()
     if attackLoopRunning then return end
     attackLoopRunning = true
@@ -254,9 +232,6 @@ local function stopAttackLoop()
     restoreAllSwords()
 end
 
--- ==========================================
--- RECOLECCIÓN DE DROPS
--- ==========================================
 local DIAMOND_NAMES = { "diamond", "big diamond", "mini diamond", "gem" }
 local SOUL_NAMES = { "soul", "alma" }
 
@@ -279,9 +254,6 @@ local function isSoulPrompt(obj)
     for _, sName in ipairs(SOUL_NAMES) do
         if name:find(sName) then return true end
     end
-    if name:find("shop") or name:find("robux") or name:find("gacha") or name:find("spin") then
-        return false
-    end
     return false
 end
 
@@ -290,7 +262,6 @@ local function collectDrops()
     if not root then return end
     local myPos = root.Position
     local radius = Config.CollectRadius
-
     local collectedThisTick = 0
 
     for _, obj in ipairs(Workspace:GetDescendants()) do
@@ -346,9 +317,6 @@ local function stopCollectLoop()
     collectLoopRunning = false
 end
 
--- ==========================================
--- AUTO SPIN DE SOULS
--- ==========================================
 local function tryAutoSpinSouls()
     local remote = nil
     for _, obj in ipairs(game:GetDescendants()) do
@@ -385,9 +353,6 @@ local function stopSpinLoop()
     spinLoopRunning = false
 end
 
--- ==========================================
--- MOVIMIENTO
--- ==========================================
 local function ensureBodyPos(root)
     if bodyPos and bodyPos.Parent == root then return bodyPos end
     if bodyPos then bodyPos:Destroy() end
@@ -408,9 +373,6 @@ local function stopMove()
     if hum then hum.PlatformStand = false end
 end
 
--- ==========================================
--- INICIO / FIN
--- ==========================================
 local function startFarm()
     if isStarting then return end
     if not hasEnergyElement() then
@@ -466,9 +428,6 @@ local function stopFarm()
     isStarting = false
 end
 
--- ==========================================
--- AUTO RESPAWN
--- ==========================================
 LocalPlayer.CharacterAdded:Connect(function(char)
     bodyPos = nil
     originalData = {}
@@ -486,18 +445,11 @@ LocalPlayer.CharacterRemoving:Connect(function()
     restoreAllSwords()
 end)
 
--- ==========================================
--- UI
--- ==========================================
 TabDiamonds:AddSection("KAITEN - FARM DIAMANTES/SOULS")
 TabDiamonds:AddInfo("Requiere tener el elemento Energía. Mata jugadores para soltar diamantes, los recoge y va por souls al instante. Auto-respawn incluido.", "info")
 
 TabDiamonds:AddToggle("Activar Farm (Kaiten)", false, function(state)
-    if state then
-        startFarm()
-    else
-        stopFarm()
-    end
+    if state then startFarm() else stopFarm() end
 end)
 
 TabDiamonds:AddButton("VERIFICAR ELEMENTO ENERGÍA", function()
@@ -521,9 +473,21 @@ TabDiamonds:AddToggle("Auto Spin Souls", false, function(state)
 end)
 
 TabDiamonds:AddSection("ESTADÍSTICAS")
-TabDiamonds:AddLabel("Recolectado: 0", {Color = Color3.fromRGB(24, 200, 255)})
+-- Usamos AddLabel con pcall para compatibilidad entre versiones de design.lua
+local statsLabel
+pcall(function()
+    statsLabel = TabDiamonds:AddLabel("Recolectado: 0")
+end)
+
+task.spawn(function()
+    while task.wait(1) do
+        if statsLabel and statsLabel.Set then
+            pcall(function() statsLabel:Set("Recolectado: " .. collected) end)
+        end
+    end
+end)
 
 TabDuels:AddSection("DUELS VICTORY")
 TabDuels:AddInfo("Próximamente en la siguiente iteración del módulo.", "info")
 
-print("[DeepBlueScripts] Kaiten Farmer (Diamonds/Souls) cargado.")
+print("[DeepBlueScripts] Kaiten Farmer (Diamonds/Souls) cargado correctamente.")
