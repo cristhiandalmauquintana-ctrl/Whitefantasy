@@ -7,9 +7,23 @@ local Config = { Enabled = true, Radius = 1500, Rate = 0.35 }
 env.BF_AUTOSOULS_CONFIG = Config
 local soulW = {"soul","alma"}
 local giftW = {"gift","regalo","present","santa","snowglobe","reward","prize"}
-local snowW = {"snowflake","snow","copo","flake","nieve"}
-local diamW = {"diamond","gem","diamante"}
+local snowW = {"snowflake","copo"}
+local diamW = {"diamond","diamante"}
 local blkW = {"shop","robux","gacha","spin","buy","purchase","premium","anticheat","honeypot","trap"}
+local MAX_PER_SEC = 15
+local addCounts = { Diamonds = {}, Souls = {}, Snowflakes = {} }
+local function addOnce(field)
+    local now = os.clock()
+    local l = addCounts[field]
+    if not l then return end
+    while #l > 0 and now - l[1] > 1.0 do
+        table.remove(l, 1)
+    end
+    if #l >= MAX_PER_SEC then return end
+    table.insert(l, now)
+    local add = env.BF_STATSBAR_ADD
+    if add then add(field, 1) end
+end
 local function hasAny(t, l)
     for _, w in ipairs(l) do if t:find(w) then return true end end
     return false
@@ -100,8 +114,7 @@ task.spawn(function()
                 end
                 for key, info in pairs(pendingDrops) do
                     if not key.Parent then
-                        local add = env.BF_STATSBAR_ADD
-                        if add then add(info.kind == "snow" and "Snowflakes" or "Diamonds", 1) end
+                        addOnce(info.kind == "snow" and "Snowflakes" or "Diamonds")
                         pendingDrops[key] = nil
                     elseif presentDrops[key] then
                         if os.clock() - info.lastTry > 0.5 then
@@ -121,8 +134,7 @@ task.spawn(function()
                 end
                 for p, info in pairs(pendingPrompts) do
                     if not p.Parent or not p.Enabled then
-                        local add = env.BF_STATSBAR_ADD
-                        if add then add(info.kind == "soul" and "Souls" or "Snowflakes", 1) end
+                        addOnce(info.kind == "soul" and "Souls" or "Snowflakes")
                         pendingPrompts[p] = nil
                     elseif presentPrompts[p] then
                         if os.clock() - info.lastTry > 0.5 then
