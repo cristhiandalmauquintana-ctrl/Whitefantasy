@@ -43,34 +43,20 @@ local function isDrop(o, l)
     if hasAny(t, blkW) then return false end
     return hasAny(t, l)
 end
-local lt = {}
-local CD = 2.5
-local function tryC(obj, k)
-    local now = os.clock()
-    if lt[obj] and now - lt[obj] < CD then return end
-    lt[obj] = now
-    local add = env.BF_STATSBAR_ADD
-    if k == "soul" or k == "gift" then
-        pcall(function()
-            if obj.MaxActivationDistance and obj.MaxActivationDistance < 1000 then
-                obj.MaxActivationDistance = 1000
-            end
-            fireproximityprompt(obj)
-        end)
-        if k == "soul" and add then add("Souls", 1) end
-    else
-        local c = LP.Character
-        local r = c and c:FindFirstChild("HumanoidRootPart")
-        if r then
-            pcall(function()
-                firetouchinterest(r, obj, 0)
-                task.wait(0.005)
-                firetouchinterest(r, obj, 1)
-            end)
-            if add then add(k == "snow" and "Snowflakes" or "Diamonds", 1) end
+local function dropKey(o)
+    local curr = o
+    for _ = 1, 3 do
+        if curr:IsA("Model") then
+            local n = string.lower(curr.Name)
+            if hasAny(n, diamW) or hasAny(n, snowW) then return curr end
         end
+        curr = curr.Parent
+        if not curr or curr == Workspace then break end
     end
+    return o
 end
+local pendingDrops = {}
+local pendingPrompts = {}
 local running = true
 task.spawn(function()
     while running do
@@ -80,23 +66,76 @@ task.spawn(function()
             local r = c and c:FindFirstChild("HumanoidRootPart")
             if r then
                 local mp = r.Position
-                if #lt > 200 then
-                    local n = os.clock()
-                    for k, v in pairs(lt) do
-                        if n - v > 30 or not k.Parent then lt[k] = nil end
-                    end
-                end
+                local presentDrops = {}
+                local touchPart = {}
+                local presentPrompts = {}
                 for _, o in ipairs(Workspace:GetDescendants()) do
                     if isPrompt(o, "soul") then
                         local p = getPos(o)
-                        if p and (p - mp).Magnitude <= Config.Radius then tryC(o, "soul") end
+                        if p and (p - mp).Magnitude <= Config.Radius then
+                            presentPrompts[o] = true
+                            if not pendingPrompts[o] then
+                                pendingPrompts[o] = { kind = "soul", lastTry = 0 }
+                            end
+                        end
                     elseif isPrompt(o, "gift") then
                         local p = getPos(o)
-                        if p and (p - mp).Magnitude <= Config.Radius then tryC(o, "gift") end
-                    elseif isDrop(o, snowW) then
-                        if (o.Position - mp).Magnitude <= Config.Radius then tryC(o, "snow") end
-                    elseif isDrop(o, diamW) then
-                        if (o.Position - mp).Magnitude <= Config.Radius then tryC(o, "diamond") end
+                        if p and (p - mp).Magnitude <= Config.Radius then
+                            presentPrompts[o] = true
+                            if not pendingPrompts[o] then
+                                pendingPrompts[o] = { kind = "gift", lastTry = 0 }
+                            end
+                        end
+                    elseif isDrop(o, snowW) or isDrop(o, diamW) then
+                        if (o.Position - mp).Magnitude <= Config.Radius then
+                            local key = dropKey(o)
+                            local kind = isDrop(o, snowW) and "snow" or "diamond"
+                            presentDrops[key] = true
+                            if not touchPart[key] then touchPart[key] = o end
+                            if not pendingDrops[key] then
+                                pendingDrops[key] = { kind = kind, lastTry = 0 }
+                            end
+                        end
+                    end
+                end
+                for key, info in pairs(pendingDrops) do
+                    if not key.Parent then
+                        local add = env.BF_STATSBAR_ADD
+                        if add then add(info.kind == "snow" and "Snowflakes" or "Diamonds", 1) end
+                        pendingDrops[key] = nil
+                    elseif presentDrops[key] then
+                        if os.clock() - info.lastTry > 0.5 then
+                            info.lastTry = os.clock()
+                            local tp = touchPart[key] or (key:IsA("BasePart") and key) or key:FindFirstChildWhichIsA("BasePart")
+                            if tp then
+                                pcall(function()
+                                    firetouchinterest(r, tp, 0)
+                                    task.wait(0.005)
+                                    firetouchinterest(r, tp, 1)
+                                end)
+                            end
+                        end
+                    else
+                        pendingDrops[key] = nil
+                    end
+                end
+                for p, info in pairs(pendingPrompts) do
+                    if not p.Parent or not p.Enabled then
+                        local add = env.BF_STATSBAR_ADD
+                        if add then add(info.kind == "soul" and "Souls" or "Snowflakes", 1) end
+                        pendingPrompts[p] = nil
+                    elseif presentPrompts[p] then
+                        if os.clock() - info.lastTry > 0.5 then
+                            info.lastTry = os.clock()
+                            pcall(function()
+                                if p.MaxActivationDistance and p.MaxActivationDistance < 1000 then
+                                    p.MaxActivationDistance = 1000
+                                end
+                                fireproximityprompt(p)
+                            end)
+                        end
+                    else
+                        pendingPrompts[p] = nil
                     end
                 end
             end
