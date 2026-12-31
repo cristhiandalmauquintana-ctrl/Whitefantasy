@@ -1,153 +1,142 @@
---// Froggy Hub - ElementalMagicArena/AttackAll.lua (V35 - Self-Damage Fix)
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 local PhysicsService = game:GetService("PhysicsService")
 local MarketplaceService = game:GetService("MarketplaceService")
-local LocalPlayer = Players.LocalPlayer
-
+local LP = Players.LocalPlayer
 local env = (getgenv and getgenv()) or _G
 if env.__BF_ATTACKALL_CLEANUP then pcall(env.__BF_ATTACKALL_CLEANUP) end
-
-local Config = { Enabled = false, Size = 20 }
+local Config = { Enabled = false, Size = 20, TargetMode = "players" }
 env.BF_ATTACKALL_CONFIG = Config
-
-local SWORD_GROUP = "FroggySword"
-local PLAYERS_GROUP = "FroggyPlayers"
-
-local originalData = {}
-local honeypotParts = {}
-
--- 1. CONFIGURAR GRUPOS DE COLISIÓN
+local SG = "FroggySword"
+local PG = "FroggyPlayers"
+local NG = "FroggyNpcs"
+local orig = {}
+local hp = {}
 pcall(function()
-    PhysicsService:RegisterCollisionGroup(SWORD_GROUP)
-    PhysicsService:RegisterCollisionGroup(PLAYERS_GROUP)
-    PhysicsService:CollisionGroupSetCollidable(SWORD_GROUP, "Default", false)
-    PhysicsService:CollisionGroupSetCollidable(SWORD_GROUP, PLAYERS_GROUP, true)
+    PhysicsService:RegisterCollisionGroup(SG)
+    PhysicsService:RegisterCollisionGroup(PG)
+    PhysicsService:RegisterCollisionGroup(NG)
+    PhysicsService:CollisionGroupSetCollidable(SG, "Default", false)
+    PhysicsService:CollisionGroupSetCollidable(SG, PG, true)
+    PhysicsService:CollisionGroupSetCollidable(SG, NG, false)
 end)
-
--- 2. HOOK ANTI-COMPRAS
 if hookfunction then
     pcall(function()
         hookfunction(MarketplaceService.PromptProductPurchase, function() return end)
         hookfunction(MarketplaceService.PromptGamePassPurchase, function() return end)
     end)
 end
-
--- 3. FUNCIONES DE LA ESPADA
-local function getHandle(tool)
-    if not tool or not tool:IsA("Tool") then return nil end
-    return tool:FindFirstChild("Handle") or tool:FindFirstChildWhichIsA("BasePart")
+local function getH(t)
+    if not t or not t:IsA("Tool") then return nil end
+    return t:FindFirstChild("Handle") or t:FindFirstChildWhichIsA("BasePart")
 end
-
--- 🔥 FIX CRÍTICO: Ignorar al LocalPlayer para no auto-dañarse
-local function applyCollisionGroups()
+local function applyG()
     for _, p in ipairs(Players:GetPlayers()) do
-        if p ~= LocalPlayer and p.Character then -- AQUÍ ESTÁ LA MAGIA: p ~= LocalPlayer
-            for _, part in ipairs(p.Character:GetDescendants()) do
-                if part:IsA("BasePart") then
-                    pcall(function() PhysicsService:SetPartCollisionGroup(part, PLAYERS_GROUP) end)
+        if p ~= LP and p.Character then
+            for _, pt in ipairs(p.Character:GetDescendants()) do
+                if pt:IsA("BasePart") then
+                    pcall(function() PhysicsService:SetPartCollisionGroup(pt, PG) end)
+                end
+            end
+        end
+    end
+    local fs = {Workspace:FindFirstChild("Enemies"),Workspace:FindFirstChild("Mobs"),Workspace:FindFirstChild("NPCs"),Workspace:FindFirstChild("Monsters"),Workspace:FindFirstChild("Waves")}
+    local seen = {}
+    for _, f in ipairs(fs) do
+        if f and not seen[f] then
+            seen[f] = true
+            for _, o in ipairs(f:GetChildren()) do
+                if o:IsA("Model") and not Players:GetPlayerFromCharacter(o) then
+                    local h = o:FindFirstChildOfClass("Humanoid")
+                    if h and h.Health > 0 then
+                        for _, pt in ipairs(o:GetDescendants()) do
+                            if pt:IsA("BasePart") then
+                                pcall(function() PhysicsService:SetPartCollisionGroup(pt, NG) end)
+                            end
+                        end
+                    end
                 end
             end
         end
     end
 end
-
-local function expandSword(tool)
-    local handle = getHandle(tool)
-    if not handle then return end
-    
-    if not originalData[handle] then
-        originalData[handle] = { 
-            Size = handle.Size, Transparency = handle.Transparency, CanCollide = handle.CanCollide, 
-            Massless = handle.Massless, CanTouch = handle.CanTouch, CanQuery = handle.CanQuery,
-            CollisionGroup = handle.CollisionGroup
-        }
+local function applyM()
+    local m = Config.TargetMode
+    pcall(function()
+        PhysicsService:CollisionGroupSetCollidable(SG, PG, m == "players" or m == "both")
+        PhysicsService:CollisionGroupSetCollidable(SG, NG, m == "npcs" or m == "both")
+    end)
+end
+local function expand(t)
+    local h = getH(t)
+    if not h then return end
+    if not orig[h] then
+        orig[h] = { Size = h.Size, Transparency = h.Transparency, CanCollide = h.CanCollide, Massless = h.Massless, CanTouch = h.CanTouch, CanQuery = h.CanQuery, CollisionGroup = h.CollisionGroup }
     end
-    
-    handle.Size = Vector3.new(Config.Size, Config.Size, Config.Size)
-    handle.Transparency = 1 
-    handle.CanCollide = false 
-    handle.Massless = true
-    handle.CanTouch = true
-    handle.CanQuery = false 
-    
-    pcall(function() PhysicsService:SetPartCollisionGroup(handle, SWORD_GROUP) end)
+    h.Size = Vector3.new(Config.Size, Config.Size, Config.Size)
+    h.Transparency = 1
+    h.CanCollide = false
+    h.Massless = true
+    h.CanTouch = true
+    h.CanQuery = false
+    pcall(function() PhysicsService:SetPartCollisionGroup(h, SG) end)
 end
-
-local function restoreSword(tool)
-    local handle = getHandle(tool)
-    if not handle or not originalData[handle] then return end
-    local data = originalData[handle]
-    
-    handle.Size = data.Size
-    handle.Transparency = data.Transparency
-    handle.CanCollide = data.CanCollide
-    handle.Massless = data.Massless
-    handle.CanTouch = data.CanTouch
-    handle.CanQuery = data.CanQuery
-    
-    pcall(function() PhysicsService:SetPartCollisionGroup(handle, data.CollisionGroup) end)
-    originalData[handle] = nil
+local function restore(t)
+    local h = getH(t)
+    if not h or not orig[h] then return end
+    local d = orig[h]
+    h.Size = d.Size
+    h.Transparency = d.Transparency
+    h.CanCollide = d.CanCollide
+    h.Massless = d.Massless
+    h.CanTouch = d.CanTouch
+    h.CanQuery = d.CanQuery
+    pcall(function() PhysicsService:SetPartCollisionGroup(h, d.CollisionGroup) end)
+    orig[h] = nil
 end
-
-LocalPlayer.CharacterAdded:Connect(function()
-    originalData = {}
-end)
-
--- 4. BUCLE DE MOVIMIENTO
+LP.CharacterAdded:Connect(function() orig = {} end)
 task.spawn(function()
     while task.wait(0.1) do
         if Config.Enabled then
-            local char = LocalPlayer.Character
-            local hum = char and char:FindFirstChildOfClass("Humanoid")
-            if hum then
-                if hum.PlatformStand then hum.PlatformStand = false end
-                if hum.WalkSpeed < 16 then hum.WalkSpeed = 16 end
-                if hum.JumpPower < 50 then hum.JumpPower = 50 end
-                if hum.Sit then hum.Sit = false end
+            local c = LP.Character
+            local h = c and c:FindFirstChildOfClass("Humanoid")
+            if h then
+                if h.PlatformStand then h.PlatformStand = false end
+                if h.WalkSpeed < 16 then h.WalkSpeed = 16 end
+                if h.JumpPower < 50 then h.JumpPower = 50 end
+                if h.Sit then h.Sit = false end
             end
         end
     end
 end)
-
--- 5. BUCLE DEL FLICKER
 task.spawn(function()
     while task.wait(0.1) do
         if Config.Enabled then
-            applyCollisionGroups() 
-            
-            local char = LocalPlayer.Character
-            local tool = char and char:FindFirstChildOfClass("Tool")
-            
-            if tool then
-                expandSword(tool)
+            applyG()
+            applyM()
+            local c = LP.Character
+            local t = c and c:FindFirstChildOfClass("Tool")
+            if t then
+                expand(t)
                 task.wait(0.25)
-                restoreSword(tool)
+                restore(t)
                 task.wait(0.25)
             end
         end
     end
 end)
-
--- 6. BYPASS DE HONEYPOTS
 task.spawn(function()
     while task.wait(1) do
         if Config.Enabled then
-            for _, obj in ipairs(Workspace:GetDescendants()) do
-                if obj:IsA("Model") or obj:IsA("BasePart") then
-                    local name = string.lower(obj.Name)
-                    if name:find("anticheat") or name:find("anti-cheat") or name:find("ac_npc") or name:find("honeypot") or name:find("trap") then
-                        if obj:IsA("BasePart") then
-                            if not honeypotParts[obj] then 
-                                honeypotParts[obj] = { CanTouch = obj.CanTouch, CanQuery = obj.CanQuery }
-                                obj.CanTouch = false; obj.CanQuery = false
-                            end
+            for _, o in ipairs(Workspace:GetDescendants()) do
+                if o:IsA("Model") or o:IsA("BasePart") then
+                    local n = string.lower(o.Name)
+                    if n:find("anticheat") or n:find("anti-cheat") or n:find("ac_npc") or n:find("honeypot") or n:find("trap") then
+                        if o:IsA("BasePart") then
+                            if not hp[o] then hp[o] = { CanTouch = o.CanTouch, CanQuery = o.CanQuery }; o.CanTouch = false; o.CanQuery = false end
                         else
-                            for _, part in ipairs(obj:GetDescendants()) do
-                                if part:IsA("BasePart") and not honeypotParts[part] then 
-                                    honeypotParts[part] = { CanTouch = part.CanTouch, CanQuery = part.CanQuery }
-                                    part.CanTouch = false; part.CanQuery = false
-                                end
+                            for _, pt in ipairs(o:GetDescendants()) do
+                                if pt:IsA("BasePart") and not hp[pt] then hp[pt] = { CanTouch = pt.CanTouch, CanQuery = pt.CanQuery }; pt.CanTouch = false; pt.CanQuery = false end
                             end
                         end
                     end
@@ -156,21 +145,13 @@ task.spawn(function()
         end
     end
 end)
-
--- 7. LIMPIEZA
 env.__BF_ATTACKALL_CLEANUP = function()
     Config.Enabled = false
-    local char = LocalPlayer.Character
-    local tool = char and char:FindFirstChildOfClass("Tool")
-    if tool then restoreSword(tool) end
-    
-    for part, data in pairs(honeypotParts) do 
-        if part and part.Parent then 
-            part.CanTouch = data.CanTouch; part.CanQuery = data.CanQuery
-        end 
-    end
-    honeypotParts = {}
-    
+    local c = LP.Character
+    local t = c and c:FindFirstChildOfClass("Tool")
+    if t then restore(t) end
+    for p, d in pairs(hp) do if p and p.Parent then p.CanTouch = d.CanTouch; p.CanQuery = d.CanQuery end end
+    hp = {}
     env.BF_ATTACKALL_CONFIG = nil
     env.__BF_ATTACKALL_CLEANUP = nil
 end
